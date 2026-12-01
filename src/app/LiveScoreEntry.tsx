@@ -6,6 +6,8 @@ import { ArrowLeft, ArrowRight, Loader2, Wifi, WifiOff, RefreshCw, CheckCircle2,
 import { calculateCourseHandicap, getRoundHoleInfo, getHandicapStrokesOnHole } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
 import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
+import { L7Editor } from './components/L7Scoring'
+import { serializeScoreSync } from '@/lib/score-sync'
 
 interface PendingScoreItem {
   participantId: string
@@ -92,6 +94,8 @@ export function LiveScoreEntry({
   const [offlineQueue, setOfflineQueue] = useState<PendingScoreItem[]>([])
   const offlineQueueRef = useRef<PendingScoreItem[]>([])
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
+  const syncInProgressRef = useRef(false)
+  const manualOfflineRef = useRef(false)
   const [syncStatusMsg, setSyncStatusMsg] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null)
 
   const saveTimeoutRef = useRef<any>(null)
@@ -178,6 +182,7 @@ export function LiveScoreEntry({
   useEffect(() => {
     const handleOnline = () => {
       setSyncStatusMsg({ text: "Internetverbindung wiederhergestellt.", type: "info" })
+      if(!manualOfflineRef.current) setIsOfflineMode(false)
     }
     const handleOffline = () => {
       setIsOfflineMode(true)
@@ -227,8 +232,12 @@ export function LiveScoreEntry({
 
   // 3. Batch synchronization function (flushes pending queue to server)
   const performBatchSave = async (queueToFlush?: PendingScoreItem[]) => {
-    const queue = queueToFlush || offlineQueueRef.current
+    if(syncInProgressRef.current) return
+    // Read the durable queue: a component from the other mode may have newer edits.
+    let queue = queueToFlush || offlineQueueRef.current
+    try {queue=JSON.parse(localStorage.getItem(queueStorageKey)||'[]')} catch { /* Keep in-memory edits if storage is unavailable. */ }
     if (queue.length === 0) return
+    syncInProgressRef.current=true
 
     setIsSyncing(true)
 
@@ -250,15 +259,17 @@ export function LiveScoreEntry({
     }))
 
     try {
-      await saveBatchScores(
+      await serializeScoreSync(round.id,()=>saveBatchScores(
         round.competitionId,
         updates,
         session.user.id,
         session.user.name || session.user.email
-      )
+      ))
 
       // Remove successfully flushed items from queue
-      const remainingQueue = offlineQueueRef.current.filter(item => {
+      let persistedQueue=offlineQueueRef.current
+      try {persistedQueue=JSON.parse(localStorage.getItem(queueStorageKey)||'[]')} catch { /* Preserve the in-memory fallback. */ }
+      const remainingQueue = persistedQueue.filter(item => {
         const flushed = latestItemsMap[`${item.participantId}-${item.holeId}`]
         return !flushed || item.timestamp > flushed.timestamp
       })
@@ -283,9 +294,19 @@ export function LiveScoreEntry({
         type: "error"
       })
     } finally {
+      syncInProgressRef.current=false
       setIsSyncing(false)
     }
   }
+
+  const batchSaveRef=useRef(performBatchSave)
+  useEffect(()=>{batchSaveRef.current=performBatchSave})
+  useEffect(()=>{
+    const retry=()=>{if(navigator.onLine&&!manualOfflineRef.current) void batchSaveRef.current()}
+    const timer=setInterval(retry,15000)
+    window.addEventListener('online',retry)
+    return ()=>{clearInterval(timer);window.removeEventListener('online',retry)}
+  },[])
 
   const lastClickTimeRef = useRef<{ key: string; time: number }>({ key: '', time: 0 })
 
@@ -438,6 +459,7 @@ export function LiveScoreEntry({
   // Toggle offline mode handler
   const handleToggleOfflineMode = () => {
     const nextMode = !isOfflineMode
+    manualOfflineRef.current=nextMode
     setIsOfflineMode(nextMode)
     if (!nextMode && offlineQueue.length > 0) {
       performBatchSave()
@@ -919,6 +941,7 @@ export function LiveScoreEntry({
                   })}
                 </div>
               </div>
+              <L7Editor round={round} player={p} hole={currentHole} scoreValue={activeVal} />
             </div>
           )
         })}

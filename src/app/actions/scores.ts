@@ -1,6 +1,7 @@
 "use server"
 
 import type { Prisma } from "@prisma/client"
+import { validateL7, type L7Values } from "@/lib/l7"
 import prisma from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { atomic } from "@/lib/transaction"
@@ -14,6 +15,7 @@ interface BatchScoreInput {
   holeId: string
   grossStrokes: number | null
   status: string | null
+  l7?: { values: L7Values; revision: number; mutationId: string }
 }
 interface SaveScoreInput extends BatchScoreInput {
   enteredByUserId: string
@@ -52,6 +54,18 @@ export async function saveBatchScores(
       const hole = round.course.holes.find(h => h.id === input.holeId)
       if (!hole || hole.courseId !== round.courseId) throw new Error("Loch gehört nicht zum Golfplatz der Runde.")
       await assertScoreAccess(actor, participant.id, round.id, compId, hole.number, db, permissions)
+      let l7Values: ReturnType<typeof validateL7> | undefined
+      if (input.l7) {
+        const setting = await db.l7Setting.findUnique({where: {participantId_roundId: {participantId: participant.id, roundId: round.id}}})
+        if (!setting?.enabled) throw new Error("L7 ist für diesen Spieler in dieser Runde nicht aktiviert.")
+        if (input.status || input.grossStrokes == null) throw new Error("Für L7 zuerst einen numerischen Score eingeben.")
+        if (!Number.isInteger(input.l7.revision) || input.l7.revision < 0 || typeof input.l7.mutationId !== 'string' || input.l7.mutationId.length < 8 || input.l7.mutationId.length > 100) throw new Error("Ungültiger L7-Speichervorgang.")
+        const previous = await db.score.findUnique({where: {participantId_roundId_holeId: {participantId: participant.id, roundId: round.id, holeId: hole.id}}, include: {l7Stats: true}})
+        if (previous?.l7Stats?.lastMutationId === input.l7.mutationId) { scores.push(previous); continue }
+        if (previous && (previous.grossStrokes !== input.grossStrokes || previous.status)) throw new Error("Der Score wurde inzwischen geändert. Bitte Score und L7 neu abgleichen.")
+        if ((previous?.l7Stats?.revision ?? 0) !== input.l7.revision) throw new Error("L7 wurde inzwischen anderswo geändert. Bitte neu laden und die Angaben abgleichen.")
+        l7Values = validateL7(input.l7.values, input.grossStrokes, getRoundHoleInfo(round, hole.number)?.par ?? hole.par)
+      }
       const manual = participant.manualRoundHandicaps.find(h => h.roundId === round.id)
       const tee = manual?.tee || round.tee || round.course.tees.find(t => /yellow|gelb/i.test(t.name)) || round.course.tees.find(t => /white|weiß/i.test(t.name)) || round.course.tees[0]
       const adjusted = getRoundHoleInfo(round, hole.number) || hole
@@ -66,7 +80,14 @@ export async function saveBatchScores(
         status: input.status, enteredBy: actor.name || actor.email || "Spieler",
       }
       const key = {participantId: participant.id, roundId: round.id, holeId: hole.id}
-      scores.push(await db.score.upsert({where: {participantId_roundId_holeId: key}, update: data, create: {...key, ...data}}))
+      const savedScore = await db.score.upsert({where: {participantId_roundId_holeId: key}, update: data, create: {...key, ...data}})
+      if (l7Values && input.l7) {
+        const statsData = {...l7Values, enteredById: actor.id, lastMutationId: input.l7.mutationId}
+        await db.l7Stats.upsert({where: {scoreId: savedScore.id}, create: {scoreId: savedScore.id, ...statsData}, update: {...statsData, revision: {increment: 1}}})
+      } else if (gross != null && !input.status && gross <= adjusted.par) {
+        await db.l7Stats.updateMany({where: {scoreId: savedScore.id, bogeyInside100: true}, data: {bogeyInside100: false}})
+      }
+      scores.push(savedScore)
       details.push(JSON.stringify({...key, hole: hole.number, ...data}))
     }
     await db.auditLog.create({data: {

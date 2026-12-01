@@ -136,6 +136,7 @@ model Participant {
   stars         Int?    @default(0)
 
   scores        Score[]
+  l7Settings    L7Setting[]
   matchPlayers  MatchPlayer[]
   manualHandicaps ManualCourseHandicap[]
   manualRoundHandicaps ManualRoundHandicap[]
@@ -161,6 +162,7 @@ model Round {
 
   matches       Match[]
   scores        Score[]
+  l7Settings    L7Setting[]
   manualRoundHandicaps ManualRoundHandicap[]
 }
 
@@ -211,8 +213,40 @@ model Score {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   enteredBy     String?
+  l7Stats       L7Stats?
 
   @@unique([participantId, roundId, holeId])
+}
+
+model L7Setting {
+  participantId String
+  roundId       String
+  enabled       Boolean @default(false)
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  round         Round @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  updatedAt     DateTime @updatedAt
+
+  @@id([participantId, roundId])
+}
+
+model L7Stats {
+  scoreId        String @id
+  score          Score @relation(fields: [scoreId], references: [id], onDelete: Cascade)
+  totalPutts     Int
+  puttLengths    Float[]
+  gir            Boolean @default(false)
+  girp           Boolean @default(false)
+  penalty        Int @default(0)
+  penaltyType    String?
+  twoChips       Boolean @default(false)
+  twoChipsLie    String?
+  bogeyInside100 Boolean @default(false)
+  mentalMistake  Boolean @default(false)
+  notes          String @default("") @db.Text
+  revision       Int @default(1)
+  lastMutationId String
+  enteredById    String
+  updatedAt      DateTime @updatedAt
 }
 
 // NextAuth Tables

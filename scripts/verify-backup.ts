@@ -13,8 +13,10 @@ async function main() {
     const version = backup.schemaVersion || (backup.tables.Match.some(m=>"weight" in m) ? 2 : 1)
     const stabilization = readFileSync("prisma/migrations/20261027160000_stabilize_scores/migration.sql","utf8")
     const profiles = readFileSync("prisma/migrations/20261029160000_profile_invitations/migration.sql","utf8")
+    const l7 = readFileSync("prisma/migrations/20261201190000_l7_stats/migration.sql","utf8")
     if (version >= 2) await db.exec(stabilization)
     if (version >= 3) await db.exec(profiles)
+    if (version >= 4) await db.exec(l7)
     await db.transaction(async tx => {
       for (const [table, rows] of Object.entries(backup.tables)) {
         if (!/^[A-Za-z]+$/.test(table)) throw new Error("Ungültige Tabelle.")
@@ -29,6 +31,7 @@ async function main() {
     const oldWeights = new Map(matches.rows.map(m => [m.id,getRyderCupMatchWeight(m,{name:m.name})]))
     if (version < 2) await db.transaction(tx => tx.exec(stabilization))
     if (version < 3) await db.transaction(tx => tx.exec(profiles))
+    if (version < 4) await db.transaction(tx => tx.exec(l7))
     for (const row of (await db.query<{id:string;weight:number}>(`SELECT id,weight FROM "Match"`)).rows) {
       if (oldWeights.get(row.id) !== row.weight) throw new Error("Matchgewicht wurde verändert.")
     }

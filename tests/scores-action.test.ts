@@ -6,7 +6,8 @@ const mock = vi.hoisted(() => ({
     round:{findUniqueOrThrow:vi.fn(),findUnique:vi.fn()},
     participant:{findUniqueOrThrow:vi.fn(),findUnique:vi.fn(),findFirst:vi.fn()},
     hole:{findUniqueOrThrow:vi.fn()},match:{findMany:vi.fn()},
-    score:{upsert:vi.fn()},auditLog:{create:vi.fn()},
+    score:{upsert:vi.fn(),findUnique:vi.fn()},auditLog:{create:vi.fn()},
+    l7Setting:{findUnique:vi.fn()},l7Stats:{upsert:vi.fn(),updateMany:vi.fn()},
   },
 }))
 vi.mock("server-only",()=>({}))
@@ -15,6 +16,7 @@ vi.mock("@/lib/prisma",()=>({default:mock.db}))
 vi.mock("@/lib/transaction",()=>({atomic:(work: (db:typeof mock.db)=>Promise<unknown>)=>work(mock.db)}))
 vi.mock("next/cache",()=>({revalidatePath:vi.fn()}))
 import { saveBatchScores } from "@/app/actions/scores"
+import { newL7 } from '@/lib/l7'
 
 const input = {participantId:"player",roundId:"round",holeId:"hole",grossStrokes:4,status:null}
 const tee={id:"tee",name:"Yellow",slope:113,courseRating:72}
@@ -36,6 +38,40 @@ beforeEach(()=>{
 })
 
 describe("Öffentliche Score-Action",()=>{
+  const l7={values:{...newL7(4,4),puttLengths:[18,1.5]},revision:0,mutationId:'test-mutation-123'}
+  it('verweigert Statistiken ohne aktiviertes Spielerflag',async()=>{
+    await expect(saveBatchScores('comp',[{...input,l7}],'','')).rejects.toThrow('nicht aktiviert')
+    expect(mock.db.score.upsert).not.toHaveBeenCalled()
+  })
+  it('speichert L7 zusammen mit dem Score und dem echten Autor',async()=>{
+    mock.db.l7Setting.findUnique.mockResolvedValue({enabled:true})
+    await saveBatchScores('comp',[{...input,l7}],'forged','forged')
+    expect(mock.db.l7Stats.upsert).toHaveBeenCalledWith(expect.objectContaining({create:expect.objectContaining({scoreId:'saved',totalPutts:2,puttLengths:[18,1.5],enteredById:'user'})}))
+  })
+  it('quittiert wiederholte Übertragungen ohne erneute Scoreänderung',async()=>{
+    mock.db.l7Setting.findUnique.mockResolvedValue({enabled:true})
+    mock.db.score.findUnique.mockResolvedValue({id:'saved',l7Stats:{revision:1,lastMutationId:l7.mutationId}})
+    await saveBatchScores('comp',[{...input,l7}],'','')
+    expect(mock.db.score.upsert).not.toHaveBeenCalled()
+    expect(mock.db.l7Stats.upsert).not.toHaveBeenCalled()
+  })
+  it('verweigert das Überschreiben einer neueren Statistik',async()=>{
+    mock.db.l7Setting.findUnique.mockResolvedValue({enabled:true})
+    mock.db.score.findUnique.mockResolvedValue({id:'saved',grossStrokes:4,status:null,l7Stats:{revision:2,lastMutationId:'other-mutation'}})
+    await expect(saveBatchScores('comp',[{...input,l7}],'','')).rejects.toThrow('anderswo geändert')
+    expect(mock.db.score.upsert).not.toHaveBeenCalled()
+  })
+  it('erhält L7 bei reinen Scoreänderungen und bereinigt Bogey<100 bei Par',async()=>{
+    await saveBatchScores('comp',[input],'','')
+    expect(mock.db.l7Stats.upsert).not.toHaveBeenCalled()
+    expect(mock.db.l7Stats.updateMany).toHaveBeenCalledWith(expect.objectContaining({where:{scoreId:'saved',bogeyInside100:true},data:{bogeyInside100:false}}))
+  })
+  it('überschreibt bei verspäteter L7-Übertragung keinen neueren Score',async()=>{
+    mock.db.l7Setting.findUnique.mockResolvedValue({enabled:true})
+    mock.db.score.findUnique.mockResolvedValue({id:'saved',grossStrokes:5,status:null,l7Stats:null})
+    await expect(saveBatchScores('comp',[{...input,l7}],'','')).rejects.toThrow('Score wurde inzwischen geändert')
+    expect(mock.db.score.upsert).not.toHaveBeenCalled()
+  })
   it("verweigert den direkten Aufruf ohne Anmeldung",async()=>{
     mock.auth.mockResolvedValue(null)
     await expect(saveBatchScores("comp",[input],"forged","Gefälscht")).rejects.toThrow("Nicht angemeldet")

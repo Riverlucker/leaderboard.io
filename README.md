@@ -76,6 +76,31 @@ von diesen Matchgewichten unabhängig.
 
 ## Migrationen, Sicherung und Veröffentlichung
 
+### L7-Statistiken
+
+In der Flight-Auswahl aktiviert „L7 tracken“ die Statistikerfassung pro Spieler
+und Runde. Live bietet den aufklappbaren Bereich direkt unter dem Score; Bulk
+öffnet ihn über L7 beim Spielernamen. Die zuletzt bearbeitete Scorezelle und
+die Loch-Navigation bestimmen das Loch. Die Eingabe beginnt bei Putts, gefolgt
+von Putt-Längen, Ereignissen, GIR/GIRP, Mental Mistake und einer optionalen Notiz.
+„L7 speichern“ bestätigt die Vorschläge und speichert über denselben Dienst in
+beiden Modi. Entwürfe werden lokal gesichert; ausstehende Übertragungen werden
+alle 15 Sekunden und bei wiederhergestellter Verbindung wiederholt. Ein bewusst
+aktivierter manueller Offline-Modus der Score-Eingabe bleibt manuell steuerbar.
+
+`L7Setting` hält das Spielerflag, `L7Stats` die Statistik am eindeutigen Score.
+Das Deaktivieren erhält gespeicherte Statistiken. Das Löschen eines Scores
+entfernt seine zugehörige Statistik. Wiederholte L7-Übertragungen sind idempotent;
+Revisionen schützen vor dem Überschreiben neuerer Statistiken. Der aufklappbare
+Rundenüberblick wertet gespeicherte Angaben aus und kennzeichnet unvollständige
+Runden. Die Fußwerte der Putt-Längen entsprechen der Single-7-Spezifikation.
+
+`node --env-file=.env --import tsx scripts/create-l7-preview.ts 2026-12-01`
+legt einmalig die Testgruppe für Lee und Christoph in Gut Altentann (Loch 1–9)
+mit aktivierten L7-Flags an. Wiederholtes Ausführen erhält bereits vorhandene
+Testeingaben. Die Datensicherung und Wiederherstellungsprüfung berücksichtigen
+beide zusätzlichen Tabellen ab Schemaversion 4.
+
 Schemaänderungen künftig unter `prisma/migrations` versionieren und mit
 `npm run db:deploy` ausführen. `prisma db push` ist kein Produktionsablauf.
 Der Build führt keine Datenbankmigration aus.

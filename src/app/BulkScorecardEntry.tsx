@@ -6,6 +6,8 @@ import { Loader2, Play, Settings, Wifi } from "lucide-react"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, getRoundHoleInfo } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
 import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
+import { L7Editor, L7OpenButton } from './components/L7Scoring'
+import { serializeScoreSync } from '@/lib/score-sync'
 
 interface BulkScorecardEntryProps {
   round: any
@@ -39,11 +41,15 @@ export function BulkScorecardEntry({
         : Array.from({ length: 18 }, (_, i) => i + 1))
 
   const course = round.course
+  const [l7Holes, setL7Holes] = useState<Record<string, number>>({})
   const [savingCells, setSavingCells] = useState<Record<string, boolean>>({})
   const [localScores, setLocalScores] = useState<Record<string, string>>({}) // key: "partId-holeId", value: string (1-9, /, -)
+  const [syncError,setSyncError] = useState('')
+  const syncingRef = useRef(false)
+  const queueKey = `leaderboard_queue_${round.id}`
 
   // Debounce and queue refs
-  const pendingChangesRef = useRef<Record<string, { partId: string; holeId: string; value: string }>>({})
+  const pendingChangesRef = useRef<Record<string, { partId: string; holeId: string; value: string; timestamp:number }>>({})
   const saveTimeoutRef = useRef<any>(null)
   const dirtyKeysRef = useRef<Record<string, boolean>>({})
 
@@ -92,8 +98,10 @@ export function BulkScorecardEntry({
 
   // Perform the batch save
   const performBatchSave = async () => {
+    if(syncingRef.current) return
     const queue = pendingChangesRef.current
     if (Object.keys(queue).length === 0) return
+    syncingRef.current=true
 
     const batchToSave = { ...queue }
     pendingChangesRef.current = {}
@@ -130,24 +138,30 @@ export function BulkScorecardEntry({
         }
       })
 
-      await saveBatchScores(
+      await serializeScoreSync(round.id,()=>saveBatchScores(
         round.competitionId,
         updates,
         session.user.id,
         session.user.name || session.user.email
-      )
+      ))
 
       // Clear from dirty list after successful save
       for (const key of Object.keys(batchToSave)) {
-        delete dirtyKeysRef.current[key]
+        if(!pendingChangesRef.current[key]) delete dirtyKeysRef.current[key]
       }
+      const saved=Object.values(batchToSave)
+      const persisted=JSON.parse(localStorage.getItem(queueKey)||'[]') as {participantId:string;holeId:string;timestamp:number}[]
+      localStorage.setItem(queueKey,JSON.stringify(persisted.filter(item=>!saved.some(s=>s.partId===item.participantId&&s.holeId===item.holeId&&s.timestamp>=item.timestamp))))
+      setSyncError('')
 
       onScoreSaved()
     } catch (err) {
       console.error("Failed to save batch scores:", err)
+      setSyncError(err instanceof Error?err.message:'Übertragung fehlgeschlagen. Eingaben bleiben lokal gesichert.')
       // Restore to queue to try again
       pendingChangesRef.current = { ...batchToSave, ...pendingChangesRef.current }
     } finally {
+      syncingRef.current=false
       setSavingCells(prev => {
         const next = { ...prev }
         for (const key of Object.keys(batchToSave)) {
@@ -157,6 +171,34 @@ export function BulkScorecardEntry({
       })
     }
   }
+
+  const batchSaveRef=useRef(performBatchSave)
+  useEffect(()=>{batchSaveRef.current=performBatchSave})
+  useEffect(()=>{
+    let active=true
+    const restore=async()=>{
+    await Promise.resolve()
+    if(!active) return
+    try {
+      const stored=JSON.parse(localStorage.getItem(queueKey)||'[]') as {participantId:string;holeId:string;value:string;timestamp:number}[]
+      const restored:Record<string,string>={}
+      for(const item of stored) {
+        if(!selectedParticipants.some(p=>p.id===item.participantId)) continue
+        const key=`${item.participantId}-${item.holeId}`
+        pendingChangesRef.current[key]={partId:item.participantId,holeId:item.holeId,value:item.value,timestamp:item.timestamp}
+        dirtyKeysRef.current[key]=true
+        restored[key]=item.value
+      }
+      setLocalScores(prev=>({...prev,...restored}))
+    } catch {setSyncError('Lokale Score-Warteschlange konnte nicht gelesen werden.')}
+    await batchSaveRef.current()
+    }
+    void restore()
+    const timer=setInterval(()=>void batchSaveRef.current(),15000)
+    const online=()=>void batchSaveRef.current()
+    window.addEventListener('online',online)
+    return ()=>{active=false;clearInterval(timer);window.removeEventListener('online',online)}
+  },[queueKey,selectedParticipants])
 
   // Force save on unmount if any pending changes exist
   useEffect(() => {
@@ -187,12 +229,12 @@ export function BulkScorecardEntry({
             status
           }
         })
-        saveBatchScores(
+        serializeScoreSync(round.id,()=>saveBatchScores(
           round.competitionId,
           updates,
           session.user.id,
           session.user.name || session.user.email
-        ).catch(console.error)
+        )).catch(console.error)
       }
     }
   }, [round.id, round.competitionId, session.user.id, session.user.name, session.user.email])
@@ -203,7 +245,8 @@ export function BulkScorecardEntry({
     partId: string,
     holeId: string,
     holeNum: number,
-    value: string
+    value: string,
+    timestamp: number
   ) => {
     const isStrokeplay = (competition?.type || round?.competition?.type || '') === 'STROKEPLAY_GROSS' ||
                          (competition?.type || round?.competition?.type || '').includes('STROKEPLAY')
@@ -227,11 +270,21 @@ export function BulkScorecardEntry({
     }
 
     const cellKey = `${partId}-${holeId}`
+    setL7Holes(prev=>({...prev,[partId]:holeNum}))
     setLocalScores(prev => ({ ...prev, [cellKey]: cleanVal }))
     
     // Mark key as dirty and add to queue
     dirtyKeysRef.current[cellKey] = true
-    pendingChangesRef.current[cellKey] = { partId, holeId, value: cleanVal }
+    pendingChangesRef.current[cellKey] = { partId, holeId, value: cleanVal, timestamp }
+    try {
+      const stored=JSON.parse(localStorage.getItem(queueKey)||'[]') as {participantId:string;holeId:string}[]
+      const grossStrokes=/^\d+$/.test(cleanVal)?Number(cleanVal):null
+      localStorage.setItem(queueKey,JSON.stringify([...stored.filter(s=>!(s.participantId===partId&&s.holeId===holeId)),{
+        participantId:partId,roundId:round.id,holeId,holeNumber:holeNum,grossStrokes,
+        status:cleanVal==='/'?'WIPED':cleanVal==='-'?'NOT_PLAYED':null,value:cleanVal,timestamp,
+        playerName:selectedParticipants.find(p=>p.id===partId)?.user?.name||'',
+      }]))
+    } catch {setSyncError('Lokale Sicherung fehlgeschlagen. Bitte die Seite bis zur Serverbestätigung offen lassen.')}
 
     // Reset debounce timer
     if (saveTimeoutRef.current) {
@@ -312,6 +365,7 @@ export function BulkScorecardEntry({
           Tip: Enter <span className="text-emerald-655 font-bold">1-9</span>, <span className="text-cyan-600 font-bold" title="wiped, no score">/</span> (wipe), or <span className="text-red-500 font-bold" title="hole not played">-</span> (not played)
         </div>
       </div>
+      {syncError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{syncError} <button type="button" className="font-bold underline" onClick={()=>void performBatchSave()}>Erneut übertragen</button></p>}
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 scrollbar-thin w-full">
         <table className="w-full text-xs text-left border-collapse table-auto">
@@ -395,6 +449,7 @@ export function BulkScorecardEntry({
                 <tr key={`shots-row-${p.id}`} className={`${teamConfig ? 'bg-white/5' : 'bg-white/10'} text-slate-700 hover:bg-white/20`}>
                   <td className={`px-4 py-2 font-black border-b border-slate-100/60 border-r border-slate-200/40 ${teamConfig ? `${teamConfig.bg} ${teamConfig.text} border-l-4 ${teamConfig.border}` : 'bg-white/10 text-slate-805'}`} rowSpan={2}>
                     <div className="truncate max-w-[145px] text-sm font-black">{playerName}</div>
+                    {p.l7Settings?.some((s: {roundId:string;enabled:boolean}) => s.roundId===round.id && s.enabled) && <L7OpenButton playerId={p.id} holeId={course.holes.find((h:{number:number})=>h.number===(l7Holes[p.id]??activeHoles[0]))?.id} onSelect={()=>setL7Holes(prev=>({...prev,[p.id]:prev[p.id]??activeHoles[0]}))}/>}
                     <div className={`text-[10px] font-mono mt-0.5 font-normal ${teamConfig ? teamConfig.textLight : 'text-slate-500'}`}>
                       HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"} ({displayHandicap})
                     </div>
@@ -494,10 +549,11 @@ export function BulkScorecardEntry({
                             value={val}
                             maxLength={1}
                             title={titleTooltip}
-                            onChange={e => handleInputChange(pIndex, p.id, hole.id, holeNum, e.target.value)}
+                            onChange={e => handleInputChange(pIndex, p.id, hole.id, holeNum, e.target.value, Date.now())}
                             onClick={e => {
                               e.currentTarget.select()
                             }}
+                            onFocus={() => {if(localScores[cellKey]) setL7Holes(prev=>({...prev,[p.id]:holeNum}))}}
                             className={`w-full h-full text-center bg-transparent border-0 focus:outline-none focus:ring-0 focus:border-0 font-black text-base relative z-10 uppercase ${
                               teamConfig ? teamConfig.text : 'text-slate-800'
                             } ${isWiped ? 'text-red-650 font-black' : ''}`}
@@ -517,6 +573,19 @@ export function BulkScorecardEntry({
           </tbody>
         </table>
       </div>
+      {selectedParticipants.map(p=>{
+        const holeNum=l7Holes[p.id]??activeHoles[0]
+        const hole=course.holes.find((h:{number:number})=>h.number===holeNum)
+        if(!hole || !p.l7Settings?.some((s:{roundId:string;enabled:boolean})=>s.roundId===round.id&&s.enabled)) return null
+        const index=activeHoles.indexOf(holeNum)
+        return <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-3">
+          <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#163a63]">
+            <span>{p.user?.name||p.dummyName} · L7</span>
+            <div className="flex items-center gap-2"><button type="button" aria-label="L7 vorheriges Loch" disabled={index<=0} onClick={()=>setL7Holes(prev=>({...prev,[p.id]:activeHoles[index-1]}))} className="min-h-10 px-2 disabled:opacity-30">←</button><span>Loch {holeNum}</span><button type="button" aria-label="L7 nächstes Loch" disabled={index>=activeHoles.length-1} onClick={()=>setL7Holes(prev=>({...prev,[p.id]:activeHoles[index+1]}))} className="min-h-10 px-2 disabled:opacity-30">→</button></div>
+          </div>
+          <L7Editor round={round} player={p} hole={hole} scoreValue={localScores[`${p.id}-${hole.id}`]||''}/>
+        </div>
+      })}
     </div>
   )
 }

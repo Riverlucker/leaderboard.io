@@ -68,6 +68,7 @@ import {
 
 import { BulkScorecardEntry } from "./BulkScorecardEntry"
 import { LiveScoreEntry } from "./LiveScoreEntry"
+import { L7Provider, L7Toggle } from "./components/L7Scoring"
 
 // Helpers for dates
 const formatDateInput = (dateVal: any) => {
@@ -3989,8 +3990,8 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                                 const isChecked = selectedPlayerIds.includes(p.id)
 
                                 return (
+                                  <div key={p.id}>
                                   <label
-                                    key={p.id}
                                     className="flex items-center justify-between py-2.5 cursor-pointer hover:bg-slate-100 select-none px-2 rounded-lg"
                                   >
                                     <div className="flex items-center space-x-3">
@@ -4019,6 +4020,8 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                                       HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"}
                                     </span>
                                   </label>
+                                  {isChecked && <L7Toggle competitionId={competition.id} roundId={currentRound.id} participant={p} onSaved={() => router.refresh()} />}
+                                  </div>
                                 )
                               })}
                             </div>
@@ -4096,6 +4099,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                   /* Entry Active Phase */
                   <div className="space-y-4 w-full">
                     {/* Rendering target mode */}
+                    <L7Provider key={`${selectedScoringRound.id}:${session.user.id}`} round={selectedScoringRound} players={selectedScoringPlayers} userId={session.user.id} onSaved={() => router.refresh()}>
                     {entryMode === 'LIVE' ? (
                       <LiveScoreEntry
                         round={selectedScoringRound}
@@ -4130,6 +4134,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                         competition={competition}
                       />
                     )}
+                    </L7Provider>
                   </div>
                 )}
               </div>

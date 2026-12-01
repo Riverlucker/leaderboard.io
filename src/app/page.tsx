@@ -67,6 +67,7 @@ export default async function Home({ searchParams }: HomeProps) {
         },
         participants: {
           include: {
+            l7Settings: true,
             user: { select: publicUserSelect },
             team: true,
             manualRoundHandicaps: {

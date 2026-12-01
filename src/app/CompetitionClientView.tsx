@@ -4099,7 +4099,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                   /* Entry Active Phase */
                   <div className="space-y-4 w-full">
                     {/* Rendering target mode */}
-                    <L7Provider key={`${selectedScoringRound.id}:${session.user.id}`} round={selectedScoringRound} players={selectedScoringPlayers} userId={session.user.id} onSaved={() => router.refresh()}>
+                    <L7Provider key={`${selectedScoringRound.id}:${session.user.id}`} round={selectedScoringRound} players={selectedScoringPlayers} userId={session.user.id} onSaved={() => router.refresh()} summaryMode={entryMode==='BULK'}>
                     {entryMode === 'LIVE' ? (
                       <LiveScoreEntry
                         round={selectedScoringRound}
@@ -4107,6 +4107,11 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                         session={session}
                         onScoreSaved={() => router.refresh()}
                         initialHoleIndex={liveHoleIndex}
+                        onSummary={() => {
+                          handleToggleEntryMode('BULK')
+                          setFocusInputId('')
+                          requestAnimationFrame(()=>document.getElementById('bulk-scorecard-entry')?.scrollIntoView({block:'start',behavior:'smooth'}))
+                        }}
                         onToggleMode={handleToggleEntryMode}
                         onChangeFlight={() => {
                           setSetupConfirmed(false)

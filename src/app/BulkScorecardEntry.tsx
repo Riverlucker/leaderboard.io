@@ -2,11 +2,11 @@
 
 import { useState, useEffect, useRef } from "react"
 import { saveBatchScores } from "@/app/actions/scores"
-import { Loader2, Play, Settings, Wifi } from "lucide-react"
+import { Loader2, Play, Settings, Wifi, WifiOff } from "lucide-react"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, getRoundHoleInfo } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
 import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
-import { L7Editor, L7OpenButton } from './components/L7Scoring'
+import { L7Editor, L7OpenButton, L7Summary, L7HoleStatus, useL7Navigation, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
 interface BulkScorecardEntryProps {
@@ -42,6 +42,16 @@ export function BulkScorecardEntry({
 
   const course = round.course
   const [l7Holes, setL7Holes] = useState<Record<string, number>>({})
+  const openL7=useL7Navigation()
+  const {isOfflineMode,setIsOfflineMode,canSync}=useScoringOffline()
+  const trackedPlayers=selectedParticipants.filter(p=>p.l7Settings?.some((s:{roundId:string;enabled:boolean})=>s.roundId===round.id&&s.enabled))
+  const selectL7Hole=(holeNumber:number,participantId?:string)=>{
+    const hole=course.holes.find((h:{number:number})=>h.number===holeNumber)
+    const player=trackedPlayers.find(p=>p.id===participantId)||trackedPlayers[0]
+    if(!hole||!player) return
+    setL7Holes(prev=>({...prev,...Object.fromEntries(trackedPlayers.map(p=>[p.id,holeNumber]))}))
+    openL7(player.id,hole.id)
+  }
   const [savingCells, setSavingCells] = useState<Record<string, boolean>>({})
   const [localScores, setLocalScores] = useState<Record<string, string>>({}) // key: "partId-holeId", value: string (1-9, /, -)
   const [syncError,setSyncError] = useState('')
@@ -98,7 +108,7 @@ export function BulkScorecardEntry({
 
   // Perform the batch save
   const performBatchSave = async () => {
-    if(syncingRef.current) return
+    if(syncingRef.current||isOfflineMode||!navigator.onLine) return
     const queue = pendingChangesRef.current
     if (Object.keys(queue).length === 0) return
     syncingRef.current=true
@@ -143,7 +153,7 @@ export function BulkScorecardEntry({
         updates,
         session.user.id,
         session.user.name || session.user.email
-      ))
+      ),canSync)
 
       // Clear from dirty list after successful save
       for (const key of Object.keys(batchToSave)) {
@@ -174,6 +184,7 @@ export function BulkScorecardEntry({
 
   const batchSaveRef=useRef(performBatchSave)
   useEffect(()=>{batchSaveRef.current=performBatchSave})
+  useEffect(()=>{if(!isOfflineMode) void batchSaveRef.current()},[isOfflineMode])
   useEffect(()=>{
     let active=true
     const restore=async()=>{
@@ -200,44 +211,14 @@ export function BulkScorecardEntry({
     return ()=>{active=false;clearInterval(timer);window.removeEventListener('online',online)}
   },[queueKey,selectedParticipants])
 
-  // Force save on unmount if any pending changes exist
+  // Edits are durable already; the next mode resumes the same queue.
   useEffect(() => {
     return () => {
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current)
       }
-      const queue = pendingChangesRef.current
-      if (Object.keys(queue).length > 0) {
-        const updates = Object.values(queue).map(item => {
-          let grossStrokes: number | null = null
-          let status: string | null = null
-          if (item.value === '/') {
-            status = 'WIPED'
-          } else if (item.value === '-') {
-            status = 'NOT_PLAYED'
-          } else if (item.value === '') {
-            grossStrokes = null
-            status = null
-          } else {
-            grossStrokes = parseInt(item.value, 10)
-          }
-          return {
-            participantId: item.partId,
-            roundId: round.id,
-            holeId: item.holeId,
-            grossStrokes,
-            status
-          }
-        })
-        serializeScoreSync(round.id,()=>saveBatchScores(
-          round.competitionId,
-          updates,
-          session.user.id,
-          session.user.name || session.user.email
-        )).catch(console.error)
-      }
     }
-  }, [round.id, round.competitionId, session.user.id, session.user.name, session.user.email])
+  }, [])
 
   // Handle score change and auto-focus jump
   const handleInputChange = (
@@ -315,14 +296,14 @@ export function BulkScorecardEntry({
   }
 
   return (
-    <div className="bg-white/65 backdrop-blur-sm border border-slate-200 rounded-2xl p-4 md:p-6 shadow-sm space-y-5 w-full">
+    <div id="bulk-scorecard-entry" className="bg-white/65 backdrop-blur-sm border border-slate-200 rounded-2xl p-4 md:p-6 shadow-sm space-y-5 w-full">
       {/* Network & Mode Controls Banner */}
       <div className="p-3 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-900 flex flex-wrap items-center justify-between gap-3 text-xs font-semibold">
         <div className="flex items-center gap-2">
-          <Wifi size={16} className="text-emerald-600 flex-shrink-0" />
+          {isOfflineMode?<WifiOff size={16} className="text-amber-700 flex-shrink-0"/>:<Wifi size={16} className="text-emerald-600 flex-shrink-0" />}
           <div>
             <div className="font-extrabold flex items-center gap-1.5">
-              <span>Online (Bulk-Sync)</span>
+              <button type="button" onClick={()=>setIsOfflineMode(!isOfflineMode)} aria-label={isOfflineMode?'Online-Modus aktivieren':'Offline-Modus aktivieren'} className="min-h-9 rounded border border-current px-2">{isOfflineMode?'Offline · Scores & L7 lokal':'Online · Scores & L7 Auto-Sync'}</button>
             </div>
             <div className="text-[11px] opacity-80">
               Round: <span className="font-bold">{round.name}</span> | Course: <span className="font-bold">{course.name}</span>
@@ -366,6 +347,7 @@ export function BulkScorecardEntry({
         </div>
       </div>
       {syncError && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-xs text-amber-900">{syncError} <button type="button" className="font-bold underline" onClick={()=>void performBatchSave()}>Erneut übertragen</button></p>}
+      <L7Summary round={{...round,holesPlayed:activeHoles}} players={selectedParticipants} expanded scoreFor={(playerId,holeId)=>localScores[`${playerId}-${holeId}`]||''} onSelectHole={selectL7Hole}/>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200 scrollbar-thin w-full">
         <table className="w-full text-xs text-left border-collapse table-auto">
@@ -374,11 +356,15 @@ export function BulkScorecardEntry({
             <tr className="border-b border-slate-200">
               <th className="px-4 py-2 font-black text-slate-655 min-w-[155px] text-xs">Hole</th>
               <th className="px-4 py-2 text-center border-r border-slate-200 w-16 font-bold text-slate-400"></th>
-              {activeHoles.map((holeNum: number) => (
-                <th key={`head-hole-${holeNum}`} className="px-2 py-2 text-center border-r border-slate-200/80 font-black text-slate-700 min-w-[48px] w-[5%] text-xs">
-                  {holeNum}
+              {activeHoles.map((holeNum: number) => {
+                const hole=course.holes.find((h:{number:number})=>h.number===holeNum)
+                return <th key={`head-hole-${holeNum}`} className="px-2 py-2 text-center border-r border-slate-200/80 font-black text-slate-700 min-w-[48px] w-[5%] text-xs">
+                  <button type="button" disabled={!trackedPlayers.length} onClick={()=>selectL7Hole(holeNum)} aria-label={`Loch ${holeNum}: L7 eingeben`} className="flex min-h-10 w-full flex-col items-center justify-center gap-1 rounded hover:bg-slate-200 disabled:hover:bg-transparent">
+                    <span className={trackedPlayers.length?'underline decoration-dotted underline-offset-4':''}>{holeNum}</span>
+                    <L7HoleStatus round={round} players={selectedParticipants} hole={hole} scoreValues={Object.fromEntries(selectedParticipants.map(p=>[p.id,localScores[`${p.id}-${hole?.id}`]||'']))}/>
+                  </button>
                 </th>
-              ))}
+              })}
             </tr>
             {/* Row 2: Par */}
             <tr className="border-b border-slate-200 text-slate-500 bg-white/20">
@@ -577,12 +563,12 @@ export function BulkScorecardEntry({
         const holeNum=l7Holes[p.id]??activeHoles[0]
         const hole=course.holes.find((h:{number:number})=>h.number===holeNum)
         if(!hole || !p.l7Settings?.some((s:{roundId:string;enabled:boolean})=>s.roundId===round.id&&s.enabled)) return null
-        const index=activeHoles.indexOf(holeNum)
         return <div key={p.id} className="rounded-xl border border-slate-200 bg-white p-3">
           <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#163a63]">
             <span>{p.user?.name||p.dummyName} · L7</span>
-            <div className="flex items-center gap-2"><button type="button" aria-label="L7 vorheriges Loch" disabled={index<=0} onClick={()=>setL7Holes(prev=>({...prev,[p.id]:activeHoles[index-1]}))} className="min-h-10 px-2 disabled:opacity-30">←</button><span>Loch {holeNum}</span><button type="button" aria-label="L7 nächstes Loch" disabled={index>=activeHoles.length-1} onClick={()=>setL7Holes(prev=>({...prev,[p.id]:activeHoles[index+1]}))} className="min-h-10 px-2 disabled:opacity-30">→</button></div>
+            <span>Loch {holeNum}</span>
           </div>
+          <div className="mt-2 flex flex-wrap gap-1" aria-label="L7 Loch auswählen">{activeHoles.map((number:number)=><button type="button" key={number} aria-pressed={number===holeNum} onClick={()=>selectL7Hole(number,p.id)} className={`min-h-9 min-w-9 rounded-lg border px-2 text-xs font-bold ${number===holeNum?'border-[#163a63] bg-[#163a63] text-[#c9a227]':'border-slate-200 text-[#163a63]'}`}>{number}</button>)}</div>
           <L7Editor round={round} player={p} hole={hole} scoreValue={localScores[`${p.id}-${hole.id}`]||''}/>
         </div>
       })}

@@ -53,6 +53,14 @@ export function validateL7(raw: L7Values, score: number, par: number): L7Values 
 }
 
 export interface L7SummaryHole { score: number; par: number; stats: L7Values }
+export interface L7CompletionEntry {values:L7Values;grossStrokes:number;saved?:boolean;dirty?:boolean;pending?:unknown}
+export function l7Completion(entry:L7CompletionEntry|undefined, scoreValue:string, par:number):'complete'|'missing'|'pending'|'not-played' {
+  if(scoreValue==='-'||scoreValue==='/') return 'not-played'
+  if(!/^\d+$/.test(scoreValue)||!entry||entry.grossStrokes!==Number(scoreValue)) return 'missing'
+  try {validateL7(entry.values,Number(scoreValue),par)} catch {return 'missing'}
+  if(entry.pending||entry.dirty) return 'pending'
+  return entry.saved?'complete':'missing'
+}
 export function summarizeL7(holes: L7SummaryHole[]) {
   const n = holes.length
   const count = (test: (h: L7SummaryHole) => boolean) => holes.filter(test).length
@@ -73,7 +81,7 @@ export function summarizeL7(holes: L7SummaryHole[]) {
     })
     return { ...b, tried, holed, close }
   })
-  return { n, scoreVsPar: holes.reduce((s,h) => s + h.score - h.par, 0), threePutts, twoChips, penalties, par5Bogeys, gir, girp,
+  return { n, avgPutts:n?holes.reduce((sum,h)=>sum+(h.stats.totalPutts??0),0)/n:null, scoreVsPar: holes.reduce((s,h) => s + h.score - h.par, 0), threePutts, twoChips, penalties, par5Bogeys, gir, girp,
     distribution: [count(h => h.score-h.par <= -2), ...[-1,0,1,2].map(d => count(h => h.score-h.par === d)), count(h => h.score-h.par >= 3)],
     lagProblems: count(h => h.stats.totalPutts === 3 && (h.stats.puttLengths[1] ?? 0) > 4.92),
     shortProblems: count(h => h.stats.totalPutts === 3 && h.stats.puttLengths[1] != null && h.stats.puttLengths[1]! <= 4.92),

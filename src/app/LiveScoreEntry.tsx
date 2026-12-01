@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Loader2, Wifi, WifiOff, RefreshCw, CheckCircle2,
 import { calculateCourseHandicap, getRoundHoleInfo, getHandicapStrokesOnHole } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
 import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
-import { L7Editor } from './components/L7Scoring'
+import { L7Editor, L7HoleStatus, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
 interface PendingScoreItem {
@@ -28,6 +28,7 @@ interface LiveScoreEntryProps {
   onScoreSaved: () => void
   initialHoleIndex?: number
   onToggleMode: (mode: 'LIVE' | 'BULK') => void
+  onSummary?: () => void
   onHoleChange: (index: number) => void
   onChangeFlight?: () => void
   holesToPlay?: number[]
@@ -58,6 +59,7 @@ export function LiveScoreEntry({
   onScoreSaved,
   initialHoleIndex,
   onToggleMode,
+  onSummary,
   onHoleChange,
   onChangeFlight,
   holesToPlay,
@@ -90,12 +92,11 @@ export function LiveScoreEntry({
   } | null>(null)
 
   // Offline & Synchronization State
-  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false)
+  const {isOfflineMode,setIsOfflineMode,canSync}=useScoringOffline()
   const [offlineQueue, setOfflineQueue] = useState<PendingScoreItem[]>([])
   const offlineQueueRef = useRef<PendingScoreItem[]>([])
   const [isSyncing, setIsSyncing] = useState<boolean>(false)
   const syncInProgressRef = useRef(false)
-  const manualOfflineRef = useRef(false)
   const [syncStatusMsg, setSyncStatusMsg] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null)
 
   const saveTimeoutRef = useRef<any>(null)
@@ -182,19 +183,14 @@ export function LiveScoreEntry({
   useEffect(() => {
     const handleOnline = () => {
       setSyncStatusMsg({ text: "Internetverbindung wiederhergestellt.", type: "info" })
-      if(!manualOfflineRef.current) setIsOfflineMode(false)
     }
     const handleOffline = () => {
-      setIsOfflineMode(true)
       setSyncStatusMsg({ text: "Kein Netz. Automatischer Wechsel in Offline-Modus.", type: "info" })
     }
 
     window.addEventListener("online", handleOnline)
     window.addEventListener("offline", handleOffline)
 
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setIsOfflineMode(true)
-    }
 
     return () => {
       window.removeEventListener("online", handleOnline)
@@ -232,7 +228,7 @@ export function LiveScoreEntry({
 
   // 3. Batch synchronization function (flushes pending queue to server)
   const performBatchSave = async (queueToFlush?: PendingScoreItem[]) => {
-    if(syncInProgressRef.current) return
+    if(syncInProgressRef.current||isOfflineMode||!navigator.onLine) return
     // Read the durable queue: a component from the other mode may have newer edits.
     let queue = queueToFlush || offlineQueueRef.current
     try {queue=JSON.parse(localStorage.getItem(queueStorageKey)||'[]')} catch { /* Keep in-memory edits if storage is unavailable. */ }
@@ -264,7 +260,7 @@ export function LiveScoreEntry({
         updates,
         session.user.id,
         session.user.name || session.user.email
-      ))
+      ),canSync)
 
       // Remove successfully flushed items from queue
       let persistedQueue=offlineQueueRef.current
@@ -288,7 +284,6 @@ export function LiveScoreEntry({
       }
     } catch (err: any) {
       console.error("Sync error:", err)
-      setIsOfflineMode(true)
       setSyncStatusMsg({
         text: "Übertragung fehlgeschlagen (schlechte Verbindung). Scores bleiben lokal gesichert!",
         type: "error"
@@ -302,11 +297,12 @@ export function LiveScoreEntry({
   const batchSaveRef=useRef(performBatchSave)
   useEffect(()=>{batchSaveRef.current=performBatchSave})
   useEffect(()=>{
-    const retry=()=>{if(navigator.onLine&&!manualOfflineRef.current) void batchSaveRef.current()}
+    const retry=()=>{if(navigator.onLine&&!isOfflineMode) void batchSaveRef.current()}
+    retry()
     const timer=setInterval(retry,15000)
     window.addEventListener('online',retry)
     return ()=>{clearInterval(timer);window.removeEventListener('online',retry)}
-  },[])
+  },[isOfflineMode])
 
   const lastClickTimeRef = useRef<{ key: string; time: number }>({ key: '', time: 0 })
 
@@ -459,16 +455,11 @@ export function LiveScoreEntry({
   // Toggle offline mode handler
   const handleToggleOfflineMode = () => {
     const nextMode = !isOfflineMode
-    manualOfflineRef.current=nextMode
     setIsOfflineMode(nextMode)
-    if (!nextMode && offlineQueue.length > 0) {
-      performBatchSave()
-    } else {
-      setSyncStatusMsg({
-        text: nextMode ? "Offline-Modus aktiviert. Scores werden lokal gespeichert." : "Online-Modus aktiviert.",
-        type: "info"
-      })
-    }
+    setSyncStatusMsg({
+      text: nextMode ? "Offline-Modus aktiviert. Scores und L7 werden lokal gespeichert." : "Online-Modus aktiviert. Scores und L7 werden automatisch übertragen.",
+      type: "info"
+    })
   }
 
   if (!currentHole) {
@@ -637,11 +628,10 @@ export function LiveScoreEntry({
         </div>
 
         <button
-          onClick={handleNextHole}
-          disabled={currentHoleIndex === activeHoles.length - 1}
+          onClick={currentHoleIndex===activeHoles.length-1?(onSummary??(()=>onToggleMode('BULK'))):handleNextHole}
           className="p-2 bg-white/40 border border-slate-200/60 hover:bg-white/80 text-slate-700 disabled:opacity-30 disabled:pointer-events-none transition-colors rounded-lg shadow-sm"
         >
-          <ArrowRight size={20} />
+          {currentHoleIndex===activeHoles.length-1?<span className="text-xs font-bold">Summary</span>:<ArrowRight size={20} />}
         </button>
       </div>
 
@@ -677,6 +667,7 @@ export function LiveScoreEntry({
               title={`Loch ${hNum} (Par ${holeObj?.par || 4}) - ${isFullyEntered ? 'Vollständig erfasst' : isPartiallyEntered ? `${enteredCount}/${selectedParticipants.length} erfasst` : 'Noch keine Scores'}`}
             >
               <span className="leading-none">{hNum}</span>
+              <span className="mt-0.5 flex items-center gap-1">
               {isFullyEntered ? (
                 <span className="text-[9px] leading-none text-emerald-600 font-bold mt-0.5">✓</span>
               ) : isPartiallyEntered ? (
@@ -684,6 +675,8 @@ export function LiveScoreEntry({
               ) : (
                 <span className="text-[7px] text-slate-400 font-sans mt-0.5 leading-none">P{holeObj?.par || 4}</span>
               )}
+              <L7HoleStatus round={round} players={selectedParticipants} hole={holeObj} scoreValues={holeScores}/>
+              </span>
             </button>
           )
         })}
@@ -959,11 +952,10 @@ export function LiveScoreEntry({
         </button>
 
         <button
-          onClick={handleNextHole}
-          disabled={currentHoleIndex === activeHoles.length - 1}
+          onClick={currentHoleIndex===activeHoles.length-1?(onSummary??(()=>onToggleMode('BULK'))):handleNextHole}
           className="flex items-center space-x-2 py-3 px-6 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl transition-all shadow disabled:opacity-40"
         >
-          <span>Nächstes Loch</span>
+          <span>{currentHoleIndex===activeHoles.length-1?'Summary':'Nächstes Loch'}</span>
           <ArrowRight size={16} />
         </button>
       </div>

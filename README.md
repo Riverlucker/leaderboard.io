@@ -81,12 +81,16 @@ von diesen Matchgewichten unabhängig.
 In der Flight-Auswahl aktiviert „L7 tracken“ die Statistikerfassung pro Spieler
 und Runde. Live bietet den aufklappbaren Bereich direkt unter dem Score; Bulk
 öffnet ihn über L7 beim Spielernamen. Die zuletzt bearbeitete Scorezelle und
-die Loch-Navigation bestimmen das Loch. Die Eingabe beginnt bei Putts, gefolgt
+anklickbaren Lochnummern bestimmen das Loch. Die Eingabe beginnt bei Putts, gefolgt
 von Putt-Längen, Ereignissen, GIR/GIRP, Mental Mistake und einer optionalen Notiz.
-„L7 speichern“ bestätigt die Vorschläge und speichert über denselben Dienst in
-beiden Modi. Entwürfe werden lokal gesichert; ausstehende Übertragungen werden
+Vollständige L7-Angaben werden wie Scores nach zwei Sekunden automatisch gespeichert.
+Der gemeinsame Offline-Schalter gilt für Scores und L7 in beiden Modi. Entwürfe
+werden lokal gesichert; ausstehende Übertragungen werden
 alle 15 Sekunden und bei wiederhergestellter Verbindung wiederholt. Ein bewusst
-aktivierter manueller Offline-Modus der Score-Eingabe bleibt manuell steuerbar.
+aktivierter manueller Offline-Modus bleibt beim Moduswechsel und Neuladen erhalten.
+Ein zweiter Haken in der Lochleiste zeigt vollständige L7-Daten; ein rotes Kreuz
+zeigt fehlende Angaben einschließlich fehlender Putt-Längen. Am letzten Loch
+öffnet „Summary“ die Bulk-Scorecard mit Kennzahlen und anklickbaren fehlenden Löchern.
 
 `L7Setting` hält das Spielerflag, `L7Stats` die Statistik am eindeutigen Score.
 Das Deaktivieren erhält gespeicherte Statistiken. Das Löschen eines Scores

@@ -1,7 +1,25 @@
 import {describe,it,expect} from 'vitest'
-import {newL7,smartL7,validateL7,summarizeL7,PUTT_BUCKETS} from '../src/lib/l7'
+import {newL7,smartL7,validateL7,summarizeL7,PUTT_BUCKETS,l7Completion} from '../src/lib/l7'
 
 describe('L7-Spezifikation',()=>{
+  it('wertet fehlende Distanzen, Entwürfe und ausstehende Übertragungen nicht als vollständig',()=>{
+    const entry={values:{...newL7(3,4),totalPutts:1,puttLengths:[null]},grossStrokes:3,saved:true}
+    expect(l7Completion(entry,'3',4)).toBe('missing')
+    const complete={...entry,values:{...entry.values,puttLengths:[4.5]}}
+    expect(l7Completion(complete,'3',4)).toBe('complete')
+    expect(l7Completion({...complete,dirty:true},'3',4)).toBe('pending')
+    expect(l7Completion({...complete,pending:{}},'3',4)).toBe('pending')
+    expect(l7Completion(complete,'4',4)).toBe('missing')
+    expect(l7Completion(undefined,'-',4)).toBe('not-played')
+    expect(l7Completion({values:{...newL7(4,4),totalPutts:0,puttLengths:[]},grossStrokes:4,saved:true},'4',4)).toBe('complete')
+  })
+  it('berechnet den Putt-Durchschnitt und Up & Down aus vollständig erfassten Löchern',()=>{
+    const stats={...newL7(4,4),totalPutts:1,puttLengths:[4.5],gir:false,girp:true}
+    const summary=summarizeL7([{score:4,par:4,stats},{score:5,par:4,stats:{...stats,totalPutts:2,puttLengths:[18,1.5]}}])
+    expect(summary.avgPutts).toBe(1.5)
+    expect(summary.savePercent).toBe(50)
+    expect(summarizeL7([]).avgPutts).toBeNull()
+  })
   it('schlägt Putts nur für Par und Birdie vor und wendet die GIR-Regel an',()=>{
     expect(newL7(4,4)).toMatchObject({totalPutts:2,gir:true,girp:true})
     expect(newL7(3,4)).toMatchObject({totalPutts:1,gir:true,girp:true})

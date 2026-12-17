@@ -46,7 +46,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Tag 1 VM",
       date: "Sa, 19.12.",
       course: "T-Golf Palma",
-      format: "18L Best Ball (3 Pkt) + Einzel (0.5 Pkt)",
+      format: "18L Best-Ball-Vierball (3 Pkt)",
       shuttle: "07:30 (Abfahrt)",
       teeTimes: "08:50 – 09:20",
       estEnd: "~13:30",
@@ -58,7 +58,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Tag 1 NM",
       date: "Sa, 19.12.",
       course: "T-Golf Palma",
-      format: "9L Chapman 4er (3 Pkt) + Einzel (0.5 Pkt)",
+      format: "9L Chapman-Vierer (3 Pkt)",
       shuttle: "17:30 (Rückfahrt)",
       teeTimes: "14:10 – 14:40",
       estEnd: "~17:00",
@@ -70,7 +70,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Tag 2 VM",
       date: "So, 20.12.",
       course: "Son Gual",
-      format: "18L Best Ball (3 Pkt) + Einzel (0.5 Pkt)",
+      format: "18L Best-Ball-Vierball (3 Pkt)",
       shuttle: "07:30 (Abfahrt)",
       teeTimes: "08:50 – 09:20",
       estEnd: "~13:30",
@@ -82,7 +82,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Tag 2 NM",
       date: "So, 20.12.",
       course: "Son Gual",
-      format: "9L Chapman 4er (3 Pkt) + Einzel (0.5 Pkt)",
+      format: "9L Chapman-Vierer (3 Pkt)",
       shuttle: "17:30 (Rückfahrt)",
       teeTimes: "14:10 – 14:40",
       estEnd: "~17:00",
@@ -94,7 +94,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Finale",
       date: "Mo, 21.12.",
       course: "T-Golf Calviá",
-      format: "18L Singles (7.0 Pkt) + Trophy",
+      format: "18L Einzel-Matchplay · Siegerehrung",
       shuttle: "09:30 – 21:00",
       teeTimes: "11:00 – 11:30",
       estEnd: "~15:30",
@@ -118,7 +118,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
           </div>
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1.5 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full text-xs font-bold text-amber-400">
-              <span>5 Tage (17.–21. Dez) · 21 Pkt</span>
+              <span>5 Tage (17.–21. Dez) · 12 Pkt vor dem Finale</span>
             </div>
             <button
               onClick={handleShare}
@@ -246,7 +246,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
         <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="bg-slate-800 text-white p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Tag 1 · Freitag</span>
+              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Proberunde · Freitag</span>
               <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono font-bold">18. Dez 2026</span>
             </div>
             <h3 className="text-lg font-black mt-1">Son Muntaner</h3>
@@ -287,7 +287,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
         <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="bg-[#3765e9] text-white p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-blue-200">Tag 2 · Samstag</span>
+              <span className="text-xs font-black uppercase tracking-wider text-blue-200">Wettkampftag 1 · Samstag</span>
               <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono font-bold">19. Dez 2026</span>
             </div>
             <h3 className="text-lg font-black mt-1">T-Club Palma</h3>
@@ -304,9 +304,9 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-emerald-700">VM 08:50 - 09:20</span>
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">18 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Best Ball Matchplays (3 Punkte) + Einzel (0.5 Punkte)</div>
+                <div className="font-black text-slate-900 text-xs">Best-Ball-Vierball (3 Punkte)</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  3 Best-Ball-Matches mit 85% Vorgabe (3 Punkte) + 1 Einzel mit 75% Vorgabe (0.5 Punkte).
+                  3 Vierball-Matches mit 85 % Vorgabe.
                 </div>
               </div>
 
@@ -315,16 +315,16 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-cyan-700">NM 14:10 - 14:40</span>
                   <span className="bg-cyan-100 text-cyan-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">9 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Chapman-Vierer (3 Punkte) + Einzel (0.5 Punkte)</div>
+                <div className="font-black text-slate-900 text-xs">Chapman-Vierer (3 Punkte)</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  3 Chapman-Matches mit 60/40-Vorgabe* (3 Punkte) + 1 Einzel mit 37.5% Vorgabe (0.5 Punkte).
+                  3 Chapman-Matches mit 60/40-Vorgabe*.
                 </div>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs font-bold">
               <span className="text-amber-850 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">🍽️ individuell</span>
-              <span className="bg-blue-600 text-white px-2 py-0.5 rounded font-mono font-black">7.0 Pkt</span>
+              <span className="bg-blue-600 text-white px-2 py-0.5 rounded font-mono font-black">6 Pkt</span>
             </div>
           </div>
         </div>
@@ -333,7 +333,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
         <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="bg-[#1e293b] text-white p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Tag 3 · Sonntag</span>
+              <span className="text-xs font-black uppercase tracking-wider text-slate-300">Wettkampftag 2 · Sonntag</span>
               <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono font-bold">20. Dez 2026</span>
             </div>
             <h3 className="text-lg font-black mt-1">Golf Son Gual</h3>
@@ -350,9 +350,9 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-emerald-700">VM 08:50 - 09:20</span>
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">18 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Best Ball Matchplays (3 Punkte) + Einzel (0.5 Punkte)</div>
+                <div className="font-black text-slate-900 text-xs">Best-Ball-Vierball (3 Punkte)</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  3 Best-Ball-Matches mit 85% Vorgabe (3 Punkte) + 1 Einzel mit 75% Vorgabe (0.5 Punkte).
+                  3 Vierball-Matches mit 85 % Vorgabe.
                 </div>
               </div>
 
@@ -361,16 +361,16 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-cyan-700">NM 14:10 - 14:40</span>
                   <span className="bg-cyan-100 text-cyan-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">9 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Chapman-Vierer (3 Punkte) + Einzel (0.5 Punkte)</div>
+                <div className="font-black text-slate-900 text-xs">Chapman-Vierer (3 Punkte)</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  3 Chapman-Matches mit 60/40-Vorgabe* (3 Punkte) + 1 Einzel mit 37.5% Vorgabe (0.5 Punkte).
+                  3 Chapman-Matches mit 60/40-Vorgabe*.
                 </div>
               </div>
             </div>
 
             <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs font-bold">
               <span className="text-amber-850 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">🍽️ individuell</span>
-              <span className="bg-slate-900 text-white px-2 py-0.5 rounded font-mono font-black">7.0 Pkt</span>
+              <span className="bg-slate-900 text-white px-2 py-0.5 rounded font-mono font-black">6 Pkt</span>
             </div>
           </div>
         </div>
@@ -379,7 +379,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
         <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="bg-[#cb3838] text-white p-4">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase tracking-wider text-red-200">Tag 4 · Montag</span>
+              <span className="text-xs font-black uppercase tracking-wider text-red-200">Finale · Montag</span>
               <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded font-mono font-bold">21. Dez 2026</span>
             </div>
             <h3 className="text-lg font-black mt-1">T-Club Calviá</h3>
@@ -396,9 +396,9 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-emerald-700">11:00 - 11:30</span>
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">18 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Final Day Singles (7.0 Pkt)</div>
+                <div className="font-black text-slate-900 text-xs">Einzel-Matchplay</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  7 Einzel-Matchplays mit 75% Vorgabe nach Handicap-Reihenfolge.
+                  Einzel-Matchplays mit 75 % Vorgabe nach Handicap-Reihenfolge.
                 </div>
               </div>
 
@@ -415,7 +415,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
 
             <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs font-bold">
               <span className="text-amber-850 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">🍽️ 17:00 Uhr · Calvia Clubhouse</span>
-              <span className="bg-red-600 text-white px-2 py-0.5 rounded font-mono font-black">7.0 Pkt</span>
+              <span className="bg-red-600 text-white px-2 py-0.5 rounded font-mono font-black">1 Pkt je Match</span>
             </div>
           </div>
         </div>
@@ -423,10 +423,9 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-700 space-y-2">
-        <h3 className="font-black text-slate-900">* Vorgaben für Chapman-Vierer und Einzel</h3>
+        <h3 className="font-black text-slate-900">* Vorgabe für Chapman-Vierer</h3>
         <p>Team-Vorgabe = (60% des niedrigeren Course Handicaps) + (40% des höheren Course Handicaps).</p>
         <p>Im Chapman-Vierer über 9 Loch wird die Differenz der Team-Vorgaben halbiert.</p>
-        <p>Einzel: 75% der Course-Handicap-Differenz. Bei den 9-Loch-Einzeln an Tag 2 und 3 sind es 50% von 75% der Differenz, also 37,5%. Erst das Endergebnis wird kaufmännisch auf ganze Schläge gerundet (z. B. 4,5 → 5).</p>
       </div>
     </div>
   )
@@ -463,15 +462,15 @@ export function RyderCupRulesTab() {
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1.5 font-medium">
               <div className="flex justify-between">
                 <span>Match-Gewinn (z. B. 2&1 oder 1 UP):</span>
-                <span className="font-black text-emerald-600">1.0 Punkt (bzw. 0.5 im Solo-Match)</span>
+                <span className="font-black text-emerald-600">1 Punkt</span>
               </div>
               <div className="flex justify-between">
                 <span>Geteiltes Match nach 18/9 Loch (A/S):</span>
-                <span className="font-black text-blue-600">0.5 Punkte (bzw. 0.25 im Solo-Match)</span>
+                <span className="font-black text-blue-600">0,5 Punkte je Seite</span>
               </div>
               <div className="flex justify-between">
                 <span>Match-Verlust:</span>
-                <span className="font-black text-slate-400">0.0 Punkte</span>
+                <span className="font-black text-slate-400">0 Punkte</span>
               </div>
             </div>
             <p>
@@ -489,30 +488,25 @@ export function RyderCupRulesTab() {
 
           <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
             <div>
-              <div className="font-black text-slate-900 text-sm">A) Best Ball Matchplay (Vormittag Tag 2 & 3):</div>
+              <div className="font-black text-slate-900 text-sm">A) Best-Ball-Vierball (Tag 1 und 2, vormittags)</div>
               <p className="mt-0.5">
-                Vierball-Bestball (2 gegen 2). Jeder spielt seinen eigenen Ball. Der beste Netto-Score jedes Teams zählt.
+                Drei Matches über je 18 Loch (2 gegen 2). Jeder spielt seinen eigenen Ball. Der beste Netto-Score jedes Teams zählt.
                 <br />
                 <span className="text-slate-900 font-bold">Vorgabe: 85% Differenz.</span> Der Spieler mit dem niedrigsten Playing Handicap im Flight wird auf <strong>0</strong> gesetzt. Die übrigen 3 Spieler erhalten 85% der Differenz als Schläge auf den schwersten Löchern (nach Stroke Index).
               </p>
             </div>
 
             <div className="pt-2 border-t border-slate-150">
-              <div className="font-black text-slate-900 text-sm">B) Chapman-Vierer (Nachmittag Tag 2 & 3 - 9 Loch):</div>
+              <div className="font-black text-slate-900 text-sm">B) Chapman-Vierer (Tag 1 und 2, nachmittags)</div>
               <p className="mt-0.5">
-                Front 9 (9 Loch). Beide Partner schlagen ab. Schlag 2 wird jeweils über Kreuz mit dem Ball des Partners gespielt. Ab Schlag 3 wird der beste Ball gewählt und abwechselnd eingelocht.
+                Drei Matches über die ersten 9 Loch. Beide Partner schlagen ab. Schlag 2 wird jeweils über Kreuz mit dem Ball des Partners gespielt. Ab Schlag 3 wird der beste Ball gewählt und abwechselnd eingelocht.
                 <br />
                 <span className="text-slate-900 font-bold">60/40-Formel:</span> Team-Vorgabe = (60% des niedrigeren Course Handicaps) + (40% des höheren Course Handicaps). Die Differenz beider Teams wird halbiert (da 9 Loch) und dem Team mit höherem Wert gutgeschrieben.
               </p>
             </div>
 
             <div className="pt-2 border-t border-slate-150">
-              <div className="font-black text-slate-900 text-sm">C) Einzel an Tag 2 & 3:</div>
-              <p className="mt-0.5">Vormittags über 18 Loch: 75% der Course-Handicap-Differenz. Nachmittags über 9 Loch: 50% von 75% der Differenz (= 37,5%). Erst das Endergebnis wird kaufmännisch auf ganze Schläge gerundet (z. B. 4,5 → 5).</p>
-            </div>
-
-            <div className="pt-2 border-t border-slate-150">
-              <div className="font-black text-slate-900 text-sm">D) Final Day Singles (Tag 4):</div>
+              <div className="font-black text-slate-900 text-sm">C) Einzel-Matchplay (Finale)</div>
               <p className="mt-0.5">
                 18 Loch Einzel-Matchplay. <span className="text-slate-900 font-bold">75% (3/4) Vorgabe</span> der Handicap-Differenz zwischen den beiden Kontrahenten. Gespielt wird strikt nach Handicap (höchstes HCP zuerst, niedrigstes HCP im Top-Match).
               </p>
@@ -529,16 +523,16 @@ export function RyderCupRulesTab() {
 
           <div className="space-y-3 text-xs text-slate-700 leading-relaxed">
             <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
-              <div className="font-black text-amber-950 text-sm">🏆 Gesamtsieg: 11 Punkte erforderlich</div>
+              <div className="font-black text-amber-950 text-sm">🏆 Gesamtsieg mit der Mehrheit der Punkte</div>
               <p className="text-amber-900 mt-1">
-                Von den 21 zu vergebenden Punkten sichert sich das Team mit mindestens 11 Punkten den Gesamtsieg. Bei 10.5 : 10.5 endet das Turnier unentschieden (Tie).
+                An Tag 1 und 2 werden je 6 Punkte vergeben. Im Finale kommt pro Einzel ein weiterer Punkt hinzu. Das Team mit mehr als der Hälfte aller verfügbaren Punkte gewinnt. Bei Punktgleichstand endet das Turnier unentschieden.
               </p>
             </div>
 
             <div>
               <span className="font-black text-slate-900">Most Valuable Player (MVP):</span>
               <p className="mt-0.5">
-                Der Spieler, der im Turnierverlauf die meisten Punkte für sein Team erzielt (Sieg = 1.0 bzw. 0.5 Pkt, Teilung = 0.5 bzw. 0.25 Pkt).
+                Der Spieler, der im Turnierverlauf die meisten Punkte für sein Team erzielt (1 Punkt pro Sieg, 0,5 Punkte pro geteiltem Match).
               </p>
             </div>
 

@@ -194,6 +194,9 @@ export function RyderCupView({ competition, session }: RyderCupViewProps) {
     })
   })
 
+  const totalPoints = allMatchesList.reduce((total, match) => total + match.weight, 0)
+  const barTotal = totalPoints || 1
+
   // Filter rounds by selected Day/Session
   const displayedRounds = rounds.filter((r: any) => {
     if (dayFilter === "ALL") return true
@@ -401,7 +404,7 @@ export function RyderCupView({ competition, session }: RyderCupViewProps) {
                 <div className="mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/90 border border-amber-300 text-[11px] sm:text-xs text-slate-700 font-bold shadow-xs">
                   <span className="text-amber-600 font-black tracking-wide">🏆 11 PKT ZUM SIEG</span>
                   <span className="text-slate-300">·</span>
-                  <span className="text-slate-500 font-medium">21 Gesamt</span>
+                  <span className="text-slate-500 font-medium">{formatCupScore(totalPoints)} Gesamt</span>
                 </div>
 
                 {/* Clean Transparent TRRC Emblem */}
@@ -448,7 +451,7 @@ export function RyderCupView({ competition, session }: RyderCupViewProps) {
                   <span className="font-mono">{diamondPoints} Pkt</span>
                 </span>
                 <span className="text-amber-700 font-mono text-[11px]">
-                  {21 - (diamondPoints + heartsPoints)} Punkte noch offen
+                  {formatCupScore(totalPoints - diamondPoints - heartsPoints)} Punkte noch offen
                 </span>
                 <span className="text-red-600 flex items-center gap-1">
                   <span className="font-mono">{heartsPoints} Pkt</span>
@@ -459,14 +462,14 @@ export function RyderCupView({ competition, session }: RyderCupViewProps) {
               <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200 shadow-inner">
                 <div 
                   className="bg-blue-600 rounded-l-full transition-all duration-500" 
-                  style={{ width: `${(diamondPoints / 21) * 100}%` }}
+                  style={{ width: `${(diamondPoints / barTotal) * 100}%` }}
                 />
                 <div 
                   className="bg-slate-200 transition-all duration-500 flex-1"
                 />
                 <div 
                   className="bg-red-600 rounded-r-full transition-all duration-500" 
-                  style={{ width: `${(heartsPoints / 21) * 100}%` }}
+                  style={{ width: `${(heartsPoints / barTotal) * 100}%` }}
                 />
               </div>
             </div>

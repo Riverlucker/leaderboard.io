@@ -380,11 +380,13 @@ export function calculateRyderCupPoints(competition: any) {
     return b.matches - a.matches
   })
 
+  const totalPoints = allMatchesList.reduce((total, match) => total + match.weight, 0)
   return {
     diamondTeam,
     heartsTeam,
     diamondPoints,
     heartsPoints,
+    totalPoints,
     allMatchesList,
     sortedMvp,
     sortedDonuts
@@ -393,7 +395,8 @@ export function calculateRyderCupPoints(competition: any) {
 
 // 1. HERO BANNER (Shown at the top of the Leaderboard tab)
 export function RyderCupHeroBanner({ competition }: { competition: any }) {
-  const { diamondPoints, heartsPoints } = calculateRyderCupPoints(competition)
+  const { diamondPoints, heartsPoints, totalPoints } = calculateRyderCupPoints(competition)
+  const barTotal = totalPoints || 1
 
   return (
     <div className="bg-white/45 backdrop-blur-md rounded-2xl border border-slate-250 shadow-sm overflow-hidden mb-4">
@@ -429,7 +432,7 @@ export function RyderCupHeroBanner({ competition }: { competition: any }) {
             <div className="mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/90 border border-amber-300 text-[11px] sm:text-xs text-slate-700 font-bold shadow-xs">
               <span className="text-amber-600 font-black tracking-wide">🏆 11 PKT ZUM SIEG</span>
               <span className="text-slate-300">·</span>
-              <span className="text-slate-500 font-medium">21 Gesamt</span>
+              <span className="text-slate-500 font-medium">{formatCupScore(totalPoints)} Gesamt</span>
             </div>
 
             {/* Large Transparent TRRC Emblem tightly placed */}
@@ -471,13 +474,13 @@ export function RyderCupHeroBanner({ competition }: { competition: any }) {
         <div className="mt-2 pt-2 border-t border-slate-200/80 max-w-4xl mx-auto">
           <div className="flex justify-between items-center text-[11px] font-bold text-slate-600 mb-1 font-mono">
             <span className="text-blue-600">♦ Diamond: {diamondPoints} Pkt</span>
-            <span className="text-amber-700 font-semibold">{21 - (diamondPoints + heartsPoints)} Pkt offen</span>
+            <span className="text-amber-700 font-semibold">{formatCupScore(totalPoints - diamondPoints - heartsPoints)} Pkt offen</span>
             <span className="text-red-600">{heartsPoints} Pkt :Hearts ♥</span>
           </div>
           <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden flex p-0.5 border border-slate-200 shadow-inner">
-            <div className="bg-blue-600 rounded-l-full transition-all duration-500" style={{ width: `${(diamondPoints / 21) * 100}%` }} />
+            <div className="bg-blue-600 rounded-l-full transition-all duration-500" style={{ width: `${(diamondPoints / barTotal) * 100}%` }} />
             <div className="bg-slate-200 flex-1 transition-all duration-500" />
-            <div className="bg-red-600 rounded-r-full transition-all duration-500" style={{ width: `${(heartsPoints / 21) * 100}%` }} />
+            <div className="bg-red-600 rounded-r-full transition-all duration-500" style={{ width: `${(heartsPoints / barTotal) * 100}%` }} />
           </div>
         </div>
       </div>

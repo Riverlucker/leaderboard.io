@@ -18,7 +18,8 @@
     "db:verify-backup": "tsx scripts/verify-backup.ts",
     "db:verify": "tsx scripts/verify-database.ts",
     "test:smoke": "tsx scripts/smoke-test.ts",
-    "profiles:invite": "tsx --conditions=react-server scripts/create-profile-invitations.ts"
+    "profiles:invite": "tsx --conditions=react-server scripts/create-profile-invitations.ts",
+    "profiles:recovery-code": "tsx --conditions=react-server scripts/create-recovery-code.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

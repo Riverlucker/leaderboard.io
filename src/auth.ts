@@ -16,9 +16,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
 
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email.trim().toLowerCase() }
+        const users = await prisma.user.findMany({
+          where: { email: { equals: credentials.email.trim(), mode: "insensitive" } },
+          select: { id: true, name: true, email: true, password: true, role: true, sessionVersion: true },
+          take: 2,
         });
+        const user = users.length === 1 ? users[0] : null;
         
 
         if (!user || !user.password) {

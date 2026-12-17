@@ -18,6 +18,7 @@ import { WintercupView } from "./components/WintercupView"
 import { PlayerAvatar } from "./components/PlayerAvatar"
 import { useState, useEffect, useTransition } from "react"
 import { signIn, signOut } from "next-auth/react"
+import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { 
   Trophy, BookOpen, Key, LogOut, CheckCircle, 
@@ -3855,6 +3856,12 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                       <span>Sign In</span>
                     )}
                   </button>
+                  <Link
+                    href={"/forgot-password?" + new URLSearchParams({ returnTo: `/?comp=${competition.uniqueSlug}&tab=scores` }).toString()}
+                    className="block text-center text-sm font-semibold text-emerald-800 underline-offset-4 hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
                 </form>
               </div>
             ) : (

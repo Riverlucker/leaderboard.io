@@ -2,11 +2,19 @@
 
 import { signIn } from "next-auth/react"
 import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense } from "react"
+import Link from "next/link"
 import { safeProfileReturn } from "@/lib/profile-navigation"
 
 export default function LoginPage() {
+  return <Suspense><LoginForm /></Suspense>
+}
+
+function LoginForm() {
   const router = useRouter()
+  const params = useSearchParams()
+  const target = safeProfileReturn(params.get("callbackUrl"))
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
 
@@ -29,8 +37,7 @@ export default function LoginPage() {
       setError("Invalid email or password")
       setIsLoading(false)
     } else if (res?.ok) {
-      const target = new URLSearchParams(window.location.search).get("callbackUrl")
-      router.push(safeProfileReturn(target))
+      router.push(target)
       router.refresh()
     }
   }
@@ -39,6 +46,7 @@ export default function LoginPage() {
     <main className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-8">
       <div className="max-w-md w-full bg-slate-900 rounded-2xl border border-slate-800 shadow-xl p-8">
         <h1 className="text-3xl font-bold text-slate-50 mb-6 text-center">Sign In</h1>
+        {params.get("reset") === "1" && <p role="status" className="mb-6 rounded-lg bg-emerald-950 p-3 text-sm text-emerald-200">Dein neues Passwort wurde gespeichert. Melde dich jetzt damit an.</p>}
         
         {error && (
           <div className="p-3 mb-4 bg-red-500/10 border border-red-500/50 rounded-lg text-red-400 text-sm text-center">
@@ -73,6 +81,9 @@ export default function LoginPage() {
           >
             {isLoading ? "Logging in..." : "Log In"}
           </button>
+          <Link href={"/forgot-password?" + new URLSearchParams({ returnTo: target }).toString()} className="block text-center text-sm font-semibold text-emerald-300 underline-offset-4 hover:underline">
+            Forgot password?
+          </Link>
         </form>
       </div>
     </main>

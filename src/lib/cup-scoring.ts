@@ -12,6 +12,13 @@ export function assertMatchWeight(weight: number) {
   if (weight !== 0.5 && weight !== 1) throw new Error("Matchgewicht muss 0,5 oder 1 sein.")
 }
 
+export function getRyderCupWinningPoints(totalPoints: number, hasHalfPointMatch: boolean): number | null {
+  if (totalPoints <= 0) return null
+  // A halved match awards half of its weight to each team.
+  const step = hasHalfPointMatch ? 0.25 : 0.5
+  return (Math.floor(totalPoints / (2 * step)) + 1) * step
+}
+
 export function formatCupScore(score: number): string {
   if (!Number.isFinite(score)) return "–"
   const whole = Math.trunc(score)

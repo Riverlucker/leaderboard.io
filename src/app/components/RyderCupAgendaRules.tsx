@@ -94,7 +94,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Finale",
       date: "Mo, 21.12.",
       course: "T-Golf Calviá",
-      format: "18L Einzel-Matchplay · Siegerehrung",
+      format: "18L Einzel-Matchplay (6 Pkt) · Siegerehrung",
       shuttle: "09:30 – 21:00",
       teeTimes: "11:00 – 11:30",
       estEnd: "~15:30",
@@ -118,7 +118,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
           </div>
           <div className="flex items-center gap-2">
             <div className="inline-flex items-center gap-1.5 bg-amber-400/10 border border-amber-400/30 px-3 py-1 rounded-full text-xs font-bold text-amber-400">
-              <span>5 Tage (17.–21. Dez) · 12 Pkt vor dem Finale</span>
+              <span>5 Tage (17.–21. Dez) · 18 Pkt gesamt</span>
             </div>
             <button
               onClick={handleShare}
@@ -398,7 +398,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                 </div>
                 <div className="font-black text-slate-900 text-xs">Einzel-Matchplay</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  Einzel-Matchplays mit 75 % Vorgabe nach Handicap-Reihenfolge.
+                  Sechs Einzel-Matchplays mit 75 % Vorgabe nach Handicap-Reihenfolge.
                 </div>
               </div>
 
@@ -415,7 +415,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
 
             <div className="pt-2 border-t border-slate-200 flex justify-between items-center text-xs font-bold">
               <span className="text-amber-850 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">🍽️ 17:00 Uhr · Calvia Clubhouse</span>
-              <span className="bg-red-600 text-white px-2 py-0.5 rounded font-mono font-black">1 Pkt je Match</span>
+              <span className="bg-red-600 text-white px-2 py-0.5 rounded font-mono font-black">6 Pkt</span>
             </div>
           </div>
         </div>
@@ -525,7 +525,7 @@ export function RyderCupRulesTab() {
             <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3">
               <div className="font-black text-amber-950 text-sm">🏆 Gesamtsieg mit der Mehrheit der Punkte</div>
               <p className="text-amber-900 mt-1">
-                An Tag 1 und 2 werden je 6 Punkte vergeben. Im Finale kommt pro Einzel ein weiterer Punkt hinzu. Das Team mit mehr als der Hälfte aller verfügbaren Punkte gewinnt. Bei Punktgleichstand endet das Turnier unentschieden.
+                An Tag 1 und 2 werden je 6 Punkte vergeben, im Finale weitere 6. Für den Gesamtsieg braucht ein Team 9,5 der 18 Punkte. Bei 9:9 endet das Turnier unentschieden.
               </p>
             </div>
 

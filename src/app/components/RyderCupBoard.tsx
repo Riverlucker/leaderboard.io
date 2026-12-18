@@ -1,5 +1,5 @@
 "use client"
-import { formatCupScore, getRyderCupMatchWeight } from "@/lib/cup-scoring"
+import { formatCupScore, getRyderCupMatchWeight, getRyderCupWinningPoints } from "@/lib/cup-scoring"
 export { formatCupScore } from "@/lib/cup-scoring"
 
 
@@ -381,12 +381,14 @@ export function calculateRyderCupPoints(competition: any) {
   })
 
   const totalPoints = allMatchesList.reduce((total, match) => total + match.weight, 0)
+  const winningPoints = getRyderCupWinningPoints(totalPoints, allMatchesList.some(match => match.weight === 0.5))
   return {
     diamondTeam,
     heartsTeam,
     diamondPoints,
     heartsPoints,
     totalPoints,
+    winningPoints,
     allMatchesList,
     sortedMvp,
     sortedDonuts
@@ -395,7 +397,7 @@ export function calculateRyderCupPoints(competition: any) {
 
 // 1. HERO BANNER (Shown at the top of the Leaderboard tab)
 export function RyderCupHeroBanner({ competition }: { competition: any }) {
-  const { diamondPoints, heartsPoints, totalPoints } = calculateRyderCupPoints(competition)
+  const { diamondPoints, heartsPoints, totalPoints, winningPoints } = calculateRyderCupPoints(competition)
   const barTotal = totalPoints || 1
 
   return (
@@ -430,7 +432,7 @@ export function RyderCupHeroBanner({ competition }: { competition: any }) {
           <div className="flex flex-col items-center justify-center text-center order-first md:order-none shrink-0">
             {/* Top Target Pill */}
             <div className="mb-1 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/90 border border-amber-300 text-[11px] sm:text-xs text-slate-700 font-bold shadow-xs">
-              <span className="text-amber-600 font-black tracking-wide">🏆 11 PKT ZUM SIEG</span>
+              {winningPoints !== null && <span className="text-amber-600 font-black tracking-wide">🏆 {formatCupScore(winningPoints)} PKT ZUM SIEG</span>}
               <span className="text-slate-300">·</span>
               <span className="text-slate-500 font-medium">{formatCupScore(totalPoints)} Gesamt</span>
             </div>
@@ -826,7 +828,7 @@ export function RyderCupMvpStandings({
             <Award size={20} className="text-amber-500" />
             <span>MVP LEADERBOARD · MOST VALUABLE PLAYER</span>
           </h2>
-          <p className="text-xs text-slate-500">Wer hat die meisten Punkte fürs Team geholt? (Sieg = 1.0 bzw. 0.5 im Einzel VM/NM, Geteilt = halbe Punkte).</p>
+          <p className="text-xs text-slate-500">Ein Sieg zählt das volle Matchgewicht, ein geteiltes Match die Hälfte.</p>
         </div>
       </div>
 

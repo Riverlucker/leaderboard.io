@@ -492,7 +492,7 @@ export function RyderCupRulesTab() {
               <p className="mt-0.5">
                 Drei Matches über je 18 Loch (2 gegen 2). Jeder spielt seinen eigenen Ball. Der beste Netto-Score jedes Teams zählt.
                 <br />
-                <span className="text-slate-900 font-bold">Vorgabe: 85% Differenz.</span> Der Spieler mit dem niedrigsten Playing Handicap im Flight wird auf <strong>0</strong> gesetzt. Die übrigen 3 Spieler erhalten 85% der Differenz als Schläge auf den schwersten Löchern (nach Stroke Index).
+                <span className="text-slate-900 font-bold">Vorgabe: 85% Differenz.</span> Der Spieler mit dem niedrigsten Course Handicap im Flight spielt von <strong>0</strong>. Die übrigen Spieler erhalten 85% der Differenz als Schläge auf den schwersten Löchern (nach Stroke Index). In Son Gual wird mit den ungerundeten Course Handicaps gerechnet und erst die Matchvorgabe gerundet.
               </p>
             </div>
 

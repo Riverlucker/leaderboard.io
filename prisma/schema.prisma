@@ -179,6 +179,7 @@ model Match {
   scheduledDate DateTime?
   weight        Float?
   officialResult Json?
+  pendingOpponentName String?
 
   matchPlayers  MatchPlayer[]
 }

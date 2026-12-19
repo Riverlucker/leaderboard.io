@@ -196,8 +196,8 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
         lead: 0,
         isFinished: false,
         isTeamMatchplay: false,
-        team1Players: [],
-        team2Players: [],
+        team1Players: players.filter((p: any) => p.teamId === diamondTeamId),
+        team2Players: players.filter((p: any) => p.teamId === heartsTeamId),
         team1Allowance: [0],
         team2Allowance: [0],
         decidedInfo: null
@@ -657,14 +657,15 @@ export function RyderCupMainStandings({
                 const heartsLead = lead < 0
                 const isAllSquare = holesPlayed > 0 && lead === 0
 
-                const placeholders = Array<string>(playersPerSide).fill("Spieler (TBD)")
-                const t1Names = isPairingPending
-                  ? placeholders
-                  : status.team1Players.map((p: any) => p.userId ? p.user?.name : p.dummyName || "Spieler")
-                
-                const t2Names = isPairingPending
-                  ? placeholders
-                  : status.team2Players.map((p: any) => p.userId ? p.user?.name : p.dummyName || "Spieler")
+                const pendingOpponent = playersPerSide === 1 && status.team1Players.length + status.team2Players.length === 1
+                  && typeof match.pendingOpponentName === "string" && match.pendingOpponentName.trim()
+                const namesForSide = (players: { userId?: string; user?: { name?: string }; dummyName?: string }[]) => {
+                  if (isPairingPending && !pendingOpponent) return Array<string>(playersPerSide).fill("Spieler (TBD)")
+                  if (pendingOpponent && !players.length) return [pendingOpponent + " (offen)"]
+                  return players.map(p => p.user?.name || p.dummyName || "Spieler")
+                }
+                const t1Names = namesForSide(status.team1Players)
+                const t2Names = namesForSide(status.team2Players)
 
                 const teeTime = getMatchTeeTime(match, round, mIdx)
 

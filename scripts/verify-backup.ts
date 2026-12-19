@@ -14,25 +14,28 @@ async function main() {
     const stabilization = readFileSync("prisma/migrations/20261027160000_stabilize_scores/migration.sql","utf8")
     const profiles = readFileSync("prisma/migrations/20261029160000_profile_invitations/migration.sql","utf8")
     const l7 = readFileSync("prisma/migrations/20261201190000_l7_stats/migration.sql","utf8")
+    const officialResults = readFileSync("prisma/migrations/20261219180000_match_official_result/migration.sql","utf8")
     if (version >= 2) await db.exec(stabilization)
     if (version >= 3) await db.exec(profiles)
     if (version >= 4) await db.exec(l7)
+    if (version >= 5) await db.exec(officialResults)
     await db.transaction(async tx => {
       for (const [table, rows] of Object.entries(backup.tables)) {
-        if (!/^[A-Za-z]+$/.test(table)) throw new Error("Ungültige Tabelle.")
+        if (!/^[A-Za-z][A-Za-z0-9]*$/.test(table)) throw new Error("Ungültige Tabelle.")
         for (const row of rows) {
           const columns = Object.keys(row)
-          if (columns.some(c => !/^[A-Za-z]+$/.test(c))) throw new Error("Ungültiges Feld.")
+          if (columns.some(c => !/^[A-Za-z][A-Za-z0-9]*$/.test(c))) throw new Error("Ungültiges Feld.")
           await tx.query(`INSERT INTO "${table}" (${columns.map(c=>`"${c}"`).join(",")}) VALUES (${columns.map((_,i)=>`$${i+1}`).join(",")})`,Object.values(row))
         }
       }
     })
-    const matches = await db.query<{id:string;type:string;holeRange:string|null;name:string;weight?:number}>(`SELECT m.id,m.type,m."holeRange",${version>=2?'m.weight,':''}r.name FROM "Match" m JOIN "Round" r ON r.id=m."roundId"`)
-    const oldWeights = new Map(matches.rows.map(m => [m.id,getRyderCupMatchWeight(m,{name:m.name})]))
+    const matches = await db.query<{id:string;type:string;holeRange:string|null;name:string;weight?:number|null}>(`SELECT m.id,m.type,m."holeRange",${version>=2?'m.weight,':''}r.name FROM "Match" m JOIN "Round" r ON r.id=m."roundId"`)
+    const oldWeights = new Map(matches.rows.map(m => [m.id, version >= 2 ? m.weight : getRyderCupMatchWeight(m, { name: m.name })]))
     if (version < 2) await db.transaction(tx => tx.exec(stabilization))
     if (version < 3) await db.transaction(tx => tx.exec(profiles))
     if (version < 4) await db.transaction(tx => tx.exec(l7))
-    for (const row of (await db.query<{id:string;weight:number}>(`SELECT id,weight FROM "Match"`)).rows) {
+    if (version < 5) await db.transaction(tx => tx.exec(officialResults))
+    for (const row of (await db.query<{id:string;weight:number|null}>(`SELECT id,weight FROM "Match"`)).rows) {
       if (oldWeights.get(row.id) !== row.weight) throw new Error("Matchgewicht wurde verändert.")
     }
     for (const [table, rows] of Object.entries(backup.tables)) {

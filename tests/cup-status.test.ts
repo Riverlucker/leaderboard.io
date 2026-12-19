@@ -38,4 +38,22 @@ describe("Ryder-Cup-Matchabschluss",()=>{
     expect(result.heartsPoints).toBe(.25)
     expect(result.sortedMvp.map(p=>p.points)).toEqual([.25,.25])
   })
+  it("wertet gemeldete Chapman-Endstände samt halber Vorgabe ohne Lochscores",()=>{
+    const { players } = fixture([],[])
+    const match = {
+      id: "chapman", type: "CHAPMAN", weight: 1, holeRange: "1-9",
+      matchPlayers: ["a", "a2", "b", "b2"].map(participantId => ({ participantId })),
+      officialResult: { winnerTeamId: "hearts", margin: 4, holesRemaining: 3, receivingTeamId: "diamonds", strokes: 2.5 },
+    }
+    const chapmanRound = { ...round, holesPlayed: holes.slice(0, 9).map(h => h.number), matches: [match] }
+    const competition = {
+      participants: [players[0], { ...players[0], id: "a2" }, players[1], { ...players[1], id: "b2" }],
+      teams: [{ id: "diamonds", name: "Diamond" }, { id: "hearts", name: "Hearts" }],
+      rounds: [chapmanRound],
+    }
+    expect(computeRyderCupStatus(match, chapmanRound, competition, "diamonds", "hearts")).toMatchObject({
+      isFinished: true, holesPlayed: 6, statusText: "4&3", lead: -4, team1Allowance: [2.5, 2.5], team2Allowance: [0, 0],
+    })
+    expect(calculateRyderCupPoints(competition)).toMatchObject({ diamondPoints: 0, heartsPoints: 1 })
+  })
 })

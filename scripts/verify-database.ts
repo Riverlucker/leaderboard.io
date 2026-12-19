@@ -23,7 +23,7 @@ async function main() {
   const rounds=new Map(backup.tables.Round.map(row=>[row.id,row]))
   const matches=new Map((await db.match.findMany()).map(row=>[row.id,row]))
   for (const before of backup.tables.Match) {
-    const expected=getRyderCupMatchWeight({type:String(before.type),holeRange:before.holeRange as string|null},{name:String(rounds.get(before.roundId)?.name)})
+    const expected="weight" in before ? before.weight : getRyderCupMatchWeight({type:String(before.type),holeRange:before.holeRange as string|null},{name:String(rounds.get(before.roundId)?.name)})
     if (matches.get(String(before.id))?.weight!==expected) throw new Error("Matchgewicht stimmt nicht mit der Sicherung überein.")
   }
   console.log(JSON.stringify({verified:true,preservedScores:comparedScores,preservedMatches:backup.tables.Match.length},null,2))

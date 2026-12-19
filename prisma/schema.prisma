@@ -178,6 +178,7 @@ model Match {
   holeRange     String? // e.g. "1-18", "1-9", "2-14"
   scheduledDate DateTime?
   weight        Float?
+  officialResult Json?
 
   matchPlayers  MatchPlayer[]
 }

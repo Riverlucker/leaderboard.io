@@ -1,5 +1,5 @@
 "use client"
-import { formatCupScore, getRyderCupMatchWeight, getRyderCupWinningPoints } from "@/lib/cup-scoring"
+import { formatCupScore, formatOfficialRyderCupResult, getRyderCupMatchWeight, getRyderCupWinningPoints, readOfficialRyderCupResult } from "@/lib/cup-scoring"
 export { formatCupScore } from "@/lib/cup-scoring"
 
 
@@ -73,6 +73,25 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       ? [...round.holesPlayed].sort((a: number, b: number) => a - b)
       : Array.from({ length: 18 }, (_, i) => i + 1)
     const matchHoles = parseHoleRange(match.holeRange, roundHoles)
+    const official = readOfficialRyderCupResult(match.officialResult, matchHoles.length, [diamondTeamId, heartsTeamId])
+    if (official) {
+      const statusText = formatOfficialRyderCupResult(official)
+      const diamondStrokes = official.receivingTeamId === diamondTeamId ? official.strokes : 0
+      const heartsStrokes = official.receivingTeamId === heartsTeamId ? official.strokes : 0
+      return {
+        statusText,
+        holesPlayed: matchHoles.length - official.holesRemaining,
+        totalHoles: matchHoles.length,
+        lead: official.winnerTeamId === diamondTeamId ? official.margin : -official.margin,
+        isFinished: true,
+        isTeamMatchplay: true,
+        team1Players: t1Players,
+        team2Players: t2Players,
+        team1Allowance: [diamondStrokes, diamondStrokes],
+        team2Allowance: [heartsStrokes, heartsStrokes],
+        decidedInfo: statusText,
+      }
+    }
 
     const strokesMap1_1 = getMatchHoleStrokesMap(matchHoles, round, allow1_1)
     const strokesMap1_2 = getMatchHoleStrokesMap(matchHoles, round, allow1_2)
@@ -588,7 +607,6 @@ export function RyderCupMainStandings({
           }
         })
 
-        const isRoundAnon = isRoundPairingsAnonymous(round)
         const showRoundStandings = selectedRoundFilter !== "TOTAL" && Boolean(selectedRoundFilter)
 
         return (
@@ -637,6 +655,7 @@ export function RyderCupMainStandings({
               {matches.map((match: any, mIdx: number) => {
                 const status = computeRyderCupStatus(match, round, competition, diamondTeam.id, heartsTeam.id)
                 const isFinished = status.isFinished
+                const isRoundAnon = isRoundPairingsAnonymous(round) && !isFinished
                 const lead = status.lead
                 const holesPlayed = status.holesPlayed
 

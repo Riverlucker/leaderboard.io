@@ -3,6 +3,7 @@
 import React from "react"
 import { X, Share2, CheckCircle, RefreshCw } from "lucide-react"
 import { getRoundHoleInfo } from "@/lib/scoring"
+import { formatCupScore, formatOfficialRyderCupResult, readOfficialRyderCupResult } from "@/lib/cup-scoring"
 import {
   getPlayingHandicap,
   getMatchAllowance,
@@ -82,6 +83,26 @@ export function MatchplayScorecardModal({
 
   const team1 = isTeamMatchplay ? competition.teams.find((t: any) => t.id === team1Players[0]?.teamId) : null
   const team2 = isTeamMatchplay ? competition.teams.find((t: any) => t.id === team2Players[0]?.teamId) : null
+  const official = team1 && team2
+    ? readOfficialRyderCupResult(match.officialResult, parseHoleRange(match.holeRange, round?.holesPlayed ?? []).length, [team1.id, team2.id])
+    : null
+  if (official) {
+    const winner = official.winnerTeamId === team1.id ? team1.name : team2.name
+    const receiving = official.receivingTeamId === team1.id ? team1.name : team2.name
+    return (
+      <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm">
+        <section role="dialog" aria-modal="true" aria-label="Gemeldeter Endstand" className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 text-slate-900 shadow-2xl">
+          <div className="flex items-start justify-between gap-4">
+            <h3 className="text-xl font-bold">Gemeldeter Endstand</h3>
+            <button type="button" onClick={onClose} aria-label="Schließen" className="rounded-lg p-1.5 hover:bg-slate-100"><X size={18} /></button>
+          </div>
+          <p className="text-lg font-bold">{winner} gewinnt {formatOfficialRyderCupResult(official)}</p>
+          <p className="text-sm">{receiving} erhält {formatCupScore(official.strokes)} {official.strokes === 1 ? "Schlag" : "Schläge"} Vorgabe.</p>
+          <p className="text-sm text-slate-600">Die Meldung enthält keine Einzelergebnisse pro Loch.</p>
+        </section>
+      </div>
+    )
+  }
 
   const team1Idx = isTeamMatchplay ? competition.teams.findIndex((t: any) => t.id === team1Players[0]?.teamId) : 0
   const team2Idx = isTeamMatchplay ? competition.teams.findIndex((t: any) => t.id === team2Players[0]?.teamId) : 1

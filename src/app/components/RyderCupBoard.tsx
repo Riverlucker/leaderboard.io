@@ -509,15 +509,6 @@ export function RyderCupHeroBanner({ competition }: { competition: any }) {
   )
 }
 
-// Helper to check if round pairings are anonymous
-export function isRoundPairingsAnonymous(round: any): boolean {
-  if (!round || !round.name) return false
-  const name = round.name.toLowerCase()
-  if (name.includes("tag 1 nm") || name.includes("tag 1 nachmittag")) return true
-  if (name.includes("tag 2")) return true
-  return false
-}
-
 // Helper to determine match tee time from official tournament plan (Strict 24h format, no AM/PM)
 export function getMatchTeeTime(match: any, round: any, mIdx: number): string {
   const rName = (round?.name || "").toLowerCase()
@@ -589,7 +580,9 @@ export function RyderCupMainStandings({
   return (
     <div className="space-y-6">
       {displayedRounds.map((round: any) => {
-        const matches = round.matches || []
+        const teeTimeOrder = (match: { scheduledDate?: string | Date | null }) =>
+          match.scheduledDate ? new Date(match.scheduledDate).getTime() : Infinity
+        const matches = [...(round.matches || [])].sort((a, b) => teeTimeOrder(a) - teeTimeOrder(b))
         if (matches.length === 0) return null
 
         let rDiamondPts = 0
@@ -655,7 +648,8 @@ export function RyderCupMainStandings({
               {matches.map((match: any, mIdx: number) => {
                 const status = computeRyderCupStatus(match, round, competition, diamondTeam.id, heartsTeam.id)
                 const isFinished = status.isFinished
-                const isRoundAnon = isRoundPairingsAnonymous(round) && !isFinished
+                const playersPerSide = status.isTeamMatchplay ? 2 : 1
+                const isPairingPending = status.team1Players.length !== playersPerSide || status.team2Players.length !== playersPerSide
                 const lead = status.lead
                 const holesPlayed = status.holesPlayed
 
@@ -663,13 +657,13 @@ export function RyderCupMainStandings({
                 const heartsLead = lead < 0
                 const isAllSquare = holesPlayed > 0 && lead === 0
 
-                // Anonymize player names for Tag 1 NM and entire Tag 2
-                const t1Names = isRoundAnon
-                  ? (match.type === 'SINGLES' ? ['Spieler (TBD)'] : ['Spieler (TBD)', 'Spieler (TBD)'])
+                const placeholders = Array<string>(playersPerSide).fill("Spieler (TBD)")
+                const t1Names = isPairingPending
+                  ? placeholders
                   : status.team1Players.map((p: any) => p.userId ? p.user?.name : p.dummyName || "Spieler")
                 
-                const t2Names = isRoundAnon
-                  ? (match.type === 'SINGLES' ? ['Spieler (TBD)'] : ['Spieler (TBD)', 'Spieler (TBD)'])
+                const t2Names = isPairingPending
+                  ? placeholders
                   : status.team2Players.map((p: any) => p.userId ? p.user?.name : p.dummyName || "Spieler")
 
                 const teeTime = getMatchTeeTime(match, round, mIdx)
@@ -677,12 +671,12 @@ export function RyderCupMainStandings({
                 return (
                   <div
                     key={match.id}
-                    onClick={isRoundAnon ? undefined : () => onSelectMatch(match, round)}
-                    onContextMenu={isRoundAnon ? undefined : (e) => onContextMenuMatch?.(e, match)}
+                    onClick={isPairingPending ? undefined : () => onSelectMatch(match, round)}
+                    onContextMenu={isPairingPending ? undefined : (e) => onContextMenuMatch?.(e, match)}
                     className={`flex items-stretch min-h-[50px] sm:min-h-[56px] hover:bg-stone-50 transition-colors select-none group ${
-                      isRoundAnon ? "cursor-default" : "cursor-pointer"
+                      isPairingPending ? "cursor-default" : "cursor-pointer"
                     }`}
-                    title={isRoundAnon ? "Paarungen werden noch bekanntgegeben" : "Scorecard anzeigen (Rechtsklick für Spielerprofile)"}
+                    title={isPairingPending ? "Paarungen werden noch bekanntgegeben" : "Scorecard anzeigen (Rechtsklick für Spielerprofile)"}
                   >
                     {/* Col 1: Left Standing (Diamond) */}
                     <div className="w-14 sm:w-20 shrink-0 flex items-center justify-center font-black text-xs sm:text-base">
@@ -710,19 +704,19 @@ export function RyderCupMainStandings({
                             <div 
                               key={i} 
                               onClick={(e) => {
-                                if (!isRoundAnon && onSelectPlayer && p) {
+                                if (!isPairingPending && onSelectPlayer && p) {
                                   e.stopPropagation()
                                   onSelectPlayer(p)
                                 }
                               }}
                               className={`flex max-w-full items-center gap-1.5 uppercase font-black text-xs sm:text-sm tracking-tight leading-snug ${
-                                !isRoundAnon ? "hover:underline cursor-pointer" : ""
+                                !isPairingPending ? "hover:underline cursor-pointer" : ""
                               } ${
                                 diamondLead ? "text-white" : "text-slate-900"
                               }`}
-                              title={!isRoundAnon ? `Profil von ${name} anzeigen` : undefined}
+                              title={!isPairingPending ? `Profil von ${name} anzeigen` : undefined}
                             >
-                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isRoundAnon} onColor={diamondLead} />
+                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isPairingPending} onColor={diamondLead} />
                               <span className="min-w-0 truncate">{name}</span>
                             </div>
                           )
@@ -730,7 +724,7 @@ export function RyderCupMainStandings({
                       </div>
 
                       {/* Diamond Profile Pictures (centrally to the right of the names) */}
-                      {competition.showProfilePicture && !isRoundAnon && status.team1Players.length > 0 && (
+                      {competition.showProfilePicture && !isPairingPending && status.team1Players.length > 0 && (
                         <div className="flex items-center gap-1 shrink-0">
                           {status.team1Players.map((p: any) => (
                             <PlayerAvatar 
@@ -763,7 +757,7 @@ export function RyderCupMainStandings({
                       heartsLead ? "bg-[#cb3838] text-white" : "bg-white text-slate-900"
                     }`}>
                       {/* Hearts Profile Pictures (centrally to the left of the names) */}
-                      {competition.showProfilePicture && !isRoundAnon && status.team2Players.length > 0 && (
+                      {competition.showProfilePicture && !isPairingPending && status.team2Players.length > 0 && (
                         <div className="flex items-center gap-1 shrink-0">
                           {status.team2Players.map((p: any) => (
                             <PlayerAvatar 
@@ -782,20 +776,20 @@ export function RyderCupMainStandings({
                             <div 
                               key={i} 
                               onClick={(e) => {
-                                if (!isRoundAnon && onSelectPlayer && p) {
+                                if (!isPairingPending && onSelectPlayer && p) {
                                   e.stopPropagation()
                                   onSelectPlayer(p)
                                 }
                               }}
                               className={`flex max-w-full items-center gap-1.5 uppercase font-black text-xs sm:text-sm tracking-tight leading-snug ${
-                                !isRoundAnon ? "hover:underline cursor-pointer" : ""
+                                !isPairingPending ? "hover:underline cursor-pointer" : ""
                               } ${
                                 heartsLead ? "text-white" : "text-slate-900"
                               }`}
-                              title={!isRoundAnon ? `Profil von ${name} anzeigen` : undefined}
+                              title={!isPairingPending ? `Profil von ${name} anzeigen` : undefined}
                             >
                               <span className="min-w-0 truncate">{name}</span>
-                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isRoundAnon} onColor={heartsLead} />
+                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isPairingPending} onColor={heartsLead} />
                             </div>
                           )
                         })}

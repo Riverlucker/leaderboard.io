@@ -14,6 +14,7 @@ import {
 } from "@/lib/matchplay"
 import { PlayerAvatar } from "./PlayerAvatar"
 import { PlayerStars } from "./PlayerStars"
+import type { ProfileParticipant } from "@/lib/profile-player"
 
 
 
@@ -552,6 +553,13 @@ export function RyderCupMainStandings({
   onSelectPlayer?: (participant: any) => void
 }) {
   const { diamondTeam, heartsTeam } = calculateRyderCupPoints(competition)
+  const participants: (ProfileParticipant & { id: string })[] = competition.participants ?? []
+  const wulfCandidates = competition.uniqueSlug?.toLowerCase() === "trrc26"
+    ? ["Lennox Wulf", "Oliver Wulf"].flatMap(name => {
+      const player = participants.find(p => (p.user?.name || p.dummyName) === name)
+      return player ? [player] : []
+    })
+    : []
   const rounds = competition.rounds || []
 
   // Filter rounds according to standard dropdown value
@@ -659,9 +667,11 @@ export function RyderCupMainStandings({
 
                 const pendingOpponent = playersPerSide === 1 && status.team1Players.length + status.team2Players.length === 1
                   && typeof match.pendingOpponentName === "string" && match.pendingOpponentName.trim()
+                const isWulfSlot = pendingOpponent === "Wulf" && wulfCandidates.length === 2
+                const canShowAssignedPlayers = !isPairingPending || Boolean(pendingOpponent)
                 const namesForSide = (players: { userId?: string; user?: { name?: string }; dummyName?: string }[]) => {
                   if (isPairingPending && !pendingOpponent) return Array<string>(playersPerSide).fill("Spieler (TBD)")
-                  if (pendingOpponent && !players.length) return [pendingOpponent + " (offen)"]
+                  if (pendingOpponent && !players.length) return [isWulfSlot ? "Lennox/Oliver Wulff" : pendingOpponent + " (offen)"]
                   return players.map(p => p.user?.name || p.dummyName || "Spieler")
                 }
                 const t1Names = namesForSide(status.team1Players)
@@ -705,19 +715,19 @@ export function RyderCupMainStandings({
                             <div 
                               key={i} 
                               onClick={(e) => {
-                                if (!isPairingPending && onSelectPlayer && p) {
+                                if (canShowAssignedPlayers && onSelectPlayer && p) {
                                   e.stopPropagation()
                                   onSelectPlayer(p)
                                 }
                               }}
                               className={`flex max-w-full items-center gap-1.5 uppercase font-black text-xs sm:text-sm tracking-tight leading-snug ${
-                                !isPairingPending ? "hover:underline cursor-pointer" : ""
+                                canShowAssignedPlayers && p ? "hover:underline cursor-pointer" : ""
                               } ${
                                 diamondLead ? "text-white" : "text-slate-900"
                               }`}
-                              title={!isPairingPending ? `Profil von ${name} anzeigen` : undefined}
+                              title={canShowAssignedPlayers && p ? `Profil von ${name} anzeigen` : undefined}
                             >
-                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isPairingPending} onColor={diamondLead} />
+                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && canShowAssignedPlayers} onColor={diamondLead} />
                               <span className="min-w-0 truncate">{name}</span>
                             </div>
                           )
@@ -725,7 +735,7 @@ export function RyderCupMainStandings({
                       </div>
 
                       {/* Diamond Profile Pictures (centrally to the right of the names) */}
-                      {competition.showProfilePicture && !isPairingPending && status.team1Players.length > 0 && (
+                      {competition.showProfilePicture && canShowAssignedPlayers && status.team1Players.length > 0 && (
                         <div className="flex items-center gap-1 shrink-0">
                           {status.team1Players.map((p: any) => (
                             <PlayerAvatar 
@@ -758,7 +768,22 @@ export function RyderCupMainStandings({
                       heartsLead ? "bg-[#cb3838] text-white" : "bg-white text-slate-900"
                     }`}>
                       {/* Hearts Profile Pictures (centrally to the left of the names) */}
-                      {competition.showProfilePicture && !isPairingPending && status.team2Players.length > 0 && (
+                      {competition.showProfilePicture && isWulfSlot && !status.team2Players.length && (
+                        <div
+                          role="img"
+                          aria-label="Geteiltes Profilbild von Lennox und Oliver Wulf"
+                          title="Lennox oder Oliver Wulf · Besetzung offen"
+                          className="relative size-8 shrink-0 overflow-hidden rounded-full border border-slate-300 shadow-xs sm:size-14"
+                        >
+                          {wulfCandidates.map((p, i) => (
+                            <div key={p.id} aria-hidden="true" className={`absolute inset-y-0 w-1/2 overflow-hidden ${i === 0 ? "left-0" : "right-0"}`}>
+                              <PlayerAvatar participant={p} className={`absolute top-0 h-full! w-[200%]! max-w-none rounded-none! border-0! ring-0! shadow-none! ${i === 0 ? "left-0" : "right-0"}`} />
+                            </div>
+                          ))}
+                          <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white" />
+                        </div>
+                      )}
+                      {competition.showProfilePicture && canShowAssignedPlayers && status.team2Players.length > 0 && (
                         <div className="flex items-center gap-1 shrink-0">
                           {status.team2Players.map((p: any) => (
                             <PlayerAvatar 
@@ -777,20 +802,20 @@ export function RyderCupMainStandings({
                             <div 
                               key={i} 
                               onClick={(e) => {
-                                if (!isPairingPending && onSelectPlayer && p) {
+                                if (canShowAssignedPlayers && onSelectPlayer && p) {
                                   e.stopPropagation()
                                   onSelectPlayer(p)
                                 }
                               }}
                               className={`flex max-w-full items-center gap-1.5 uppercase font-black text-xs sm:text-sm tracking-tight leading-snug ${
-                                !isPairingPending ? "hover:underline cursor-pointer" : ""
+                                canShowAssignedPlayers && p ? "hover:underline cursor-pointer" : ""
                               } ${
                                 heartsLead ? "text-white" : "text-slate-900"
                               }`}
-                              title={!isPairingPending ? `Profil von ${name} anzeigen` : undefined}
+                              title={canShowAssignedPlayers && p ? `Profil von ${name} anzeigen` : undefined}
                             >
-                              <span className="min-w-0 truncate">{name}</span>
-                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && !isPairingPending} onColor={heartsLead} />
+                              <span className={isWulfSlot && !p ? "min-w-0 wrap-break-word" : "min-w-0 truncate"}>{name}</span>
+                              <PlayerStars stars={p?.stars} enabled={competition.hasBadges && canShowAssignedPlayers} onColor={heartsLead} />
                             </div>
                           )
                         })}

@@ -6,7 +6,7 @@ const mock = vi.hoisted(() => ({
     round:{findUniqueOrThrow:vi.fn(),findUnique:vi.fn()},
     participant:{findUniqueOrThrow:vi.fn(),findUnique:vi.fn(),findFirst:vi.fn()},
     hole:{findUniqueOrThrow:vi.fn()},match:{findMany:vi.fn()},
-    score:{upsert:vi.fn(),findUnique:vi.fn()},auditLog:{create:vi.fn()},
+    score:{upsert:vi.fn(),findUnique:vi.fn(),findFirst:vi.fn()},auditLog:{create:vi.fn()},
     l7Setting:{findUnique:vi.fn()},l7Stats:{upsert:vi.fn(),updateMany:vi.fn()},
   },
 }))
@@ -99,5 +99,24 @@ describe("Öffentliche Score-Action",()=>{
     mock.db.participant.findUniqueOrThrow.mockResolvedValue({id:"player",competitionId:"comp",compHandicap:50,manualRoundHandicaps:[{roundId:"round",handicapValue:0,tee:{...tee,courseRating:80}}]})
     await saveBatchScores("comp",[input],"","")
     expect(mock.db.score.upsert).toHaveBeenCalledWith(expect.objectContaining({update:expect.objectContaining({points:2,netStrokes:4})}))
+  })
+  it("verwendet im Chapman für beide Partner denselben Lochscore", async () => {
+    const round = await mock.db.round.findUniqueOrThrow()
+    const player = {...await mock.db.participant.findUniqueOrThrow(), teamId: "team"}
+    const partner = {...player, id: "partner"}
+    mock.db.round.findUniqueOrThrow.mockResolvedValue({...round, matches: [{
+      holeRange: "1-2", matchPlayers: [{participant: player}, {participant: partner}],
+    }]})
+    mock.db.participant.findUniqueOrThrow.mockImplementation(async ({where}: {where: {id: string}}) => where.id === partner.id ? partner : player)
+    mock.db.match.findMany.mockResolvedValue([{holeRange:"1-2", matchPlayers:[{participantId:"own"},{participantId:"player"},{participantId:"partner"}]}])
+    await saveBatchScores("comp", [input], "", "")
+    expect(mock.db.score.upsert).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: {participantId_roundId_holeId: {participantId: "partner", roundId: "round", holeId: "hole"}},
+    }))
+    mock.db.score.findFirst.mockResolvedValue({participantId: "player"})
+    await saveBatchScores("comp", [{...input, participantId: "partner"}], "", "")
+    expect(mock.db.score.upsert).toHaveBeenLastCalledWith(expect.objectContaining({
+      where: {participantId_roundId_holeId: {participantId: "player", roundId: "round", holeId: "hole"}},
+    }))
   })
 })

@@ -76,10 +76,29 @@ export function getSharedBallScorer<T extends { id: string }>(players: readonly 
   return [...players].sort((a, b) => a.id.localeCompare(b.id))[0]
 }
 
-export function getSharedBallNet(first: number, second: number) {
-  if (first === 999) return second
-  if (second === 999 || first === second) return first
-  return 999
+export function usesSharedBall(type?: string) {
+  return type === "CHAPMAN" || type === "FOURSOMES"
+}
+
+export function getSharedBallScorecard<S extends {roundId: string; holeId: string}>(
+  scorer: {scores?: S[]},
+  side: readonly {scores?: S[]}[],
+  roundId: string,
+) {
+  const scores = new Map<string, S>()
+  for (const player of [scorer, ...side]) {
+    for (const score of player.scores ?? []) {
+      if (score.roundId === roundId && !scores.has(score.holeId)) scores.set(score.holeId, score)
+    }
+  }
+  return [...scores.values()]
+}
+
+export function getScoreEntryPlayerId(
+  players: readonly {id: string; sharedScorePlayerIds?: string[]}[],
+  participantId: string,
+) {
+  return players.find(player => player.sharedScorePlayerIds?.includes(participantId))?.id ?? participantId
 }
 
 export function getStoredMatchPlayerAllowance(mp?: MatchPlayerAllowance | null) {

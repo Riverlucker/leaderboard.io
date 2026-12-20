@@ -8,7 +8,7 @@ import { atomic } from "@/lib/transaction"
 import { requireUser, requireAdmin, assertScoreAccess, assertRoundCompetition, assertParticipantCompetition, assertTeeCourse } from "@/lib/access"
 import { assertScoreValue, assertPlayingHandicap } from "@/lib/access-policy"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, calculateStablefordPoints, getRoundHoleInfo } from "@/lib/scoring"
-import { getSharedBallScorer } from "@/lib/matchplay"
+import { getSharedBallScorer, parseHoleRange } from "@/lib/matchplay"
 
 interface BatchScoreInput {
   participantId: string
@@ -45,8 +45,8 @@ export async function saveBatchScores(
         tee: true,
         course: {include: {tees: true, holes: true}},
         matches: {
-          where: {type: "FOURSOMES"},
-          select: {matchPlayers: {select: {participant: {select: {id: true, teamId: true}}}}},
+          where: {type: {in: ["FOURSOMES", "CHAPMAN"]}},
+          select: {holeRange: true, matchPlayers: {select: {participant: {select: {id: true, teamId: true}}}}},
         },
       },
     })
@@ -56,20 +56,32 @@ export async function saveBatchScores(
     const permissions = new Map<string, Set<number>>()
     for (const input of inputs) {
       assertScoreValue(input.grossStrokes, input.status)
-      const [round, participant] = await Promise.all([
+      const [round, requested] = await Promise.all([
         rounds.get(input.roundId) || loadRound(input.roundId),
         participants.get(input.participantId) || loadParticipant(input.participantId),
       ])
       rounds.set(round.id, round)
-      participants.set(participant.id, participant)
+      participants.set(requested.id, requested)
       const hole = round.course.holes.find(h => h.id === input.holeId)
       if (!hole || hole.courseId !== round.courseId) throw new Error("Loch gehört nicht zum Golfplatz der Runde.")
-      await assertScoreAccess(actor, participant.id, round.id, compId, hole.number, db, permissions)
-      const sharedBallMatch = round.matches?.find(match => match.matchPlayers.some(entry => entry.participant.id === participant.id))
-      if (sharedBallMatch && participant.teamId) {
-        const side = sharedBallMatch.matchPlayers.map(entry => entry.participant).filter(player => player.teamId === participant.teamId)
-        if (getSharedBallScorer(side)?.id !== participant.id) {
-          throw new Error("Bitte neu laden und den gemeinsamen Score des Vierers eingeben.")
+      await assertScoreAccess(actor, requested.id, round.id, compId, hole.number, db, permissions)
+      let participant = requested
+      const sharedBallMatch = round.matches?.find(match => parseHoleRange(match.holeRange, round.holesPlayed).includes(hole.number)
+        && match.matchPlayers.some(entry => entry.participant.id === requested.id))
+      if (sharedBallMatch && requested.teamId) {
+        const side = sharedBallMatch.matchPlayers.map(entry => entry.participant).filter(player => player.teamId === requested.teamId)
+        if (side.length > 1) {
+          // A legacy score may have been entered under either player before the shared scorecard.
+          const existing = await db.score.findFirst({
+            where: {roundId: round.id, holeId: hole.id, participantId: {in: side.map(player => player.id)}},
+            orderBy: {participantId: "asc"},
+            select: {participantId: true},
+          })
+          const scorerId = existing?.participantId ?? getSharedBallScorer(side)?.id ?? requested.id
+          if (scorerId !== requested.id) {
+            participant = participants.get(scorerId) ?? await loadParticipant(scorerId)
+            participants.set(participant.id, participant)
+          }
         }
       }
       let l7Values: ReturnType<typeof validateL7> | undefined

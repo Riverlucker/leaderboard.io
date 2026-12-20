@@ -116,7 +116,7 @@ const getTeamRowStyle = (team: any, teams: any[] = []) => {
 
 
 
-import { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName, getSharedBallScorer, getStoredMatchPlayerAllowance } from "@/lib/matchplay"
+import { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName, getSharedBallScorer, getSharedBallScorecard, usesSharedBall, getStoredMatchPlayerAllowance } from "@/lib/matchplay"
 export { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName } from "@/lib/matchplay"
 
 interface CompetitionClientViewProps {
@@ -638,17 +638,18 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
   const scoringMatch = selectedScoringRound?.matches?.find((m: any) => 
     m.matchPlayers.some((mp: any) => selectedPlayerIds.includes(mp.participantId))
   )
-  type ScoringParticipant = ProfileParticipant & {id: string; teamId?: string | null}
+  type ScoringParticipant = ProfileParticipant & {id: string; teamId?: string | null; scores?: {roundId: string; holeId: string}[]}
   const normalScoringPlayers = competition.participants.filter((p: ScoringParticipant) => selectedPlayerIds.includes(p.id))
-  const selectedScoringPlayers = scoringMatch?.type === "FOURSOMES"
+  const selectedScoringPlayers = usesSharedBall(scoringMatch?.type)
     ? competition.teams.flatMap((team: {id: string}) => {
-        const side = competition.participants.filter((p: ScoringParticipant) => p.teamId === team.id
+        const side: ScoringParticipant[] = competition.participants.filter((p: ScoringParticipant) => p.teamId === team.id
           && scoringMatch.matchPlayers.some((mp: {participantId: string}) => mp.participantId === p.id))
         const scorer = getSharedBallScorer<ScoringParticipant>(side)
         if (!scorer) return []
         if (side.length === 1) return [scorer]
         const name = side.map((p: ScoringParticipant) => p.user?.name || p.dummyName).filter(Boolean).join(" / ")
-        return [{ ...scorer, dummyName: name, user: { ...scorer.user, name } }]
+        const scores = getSharedBallScorecard(scorer, side, selectedScoringRound.id)
+        return [{ ...scorer, dummyName: name, user: { ...scorer.user, name }, scores, sharedScorePlayerIds: side.map(player => player.id) }]
       })
     : normalScoringPlayers
   const roundHoles = selectedScoringRound?.holesPlayed && selectedScoringRound.holesPlayed.length > 0

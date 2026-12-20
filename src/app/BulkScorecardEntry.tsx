@@ -5,7 +5,7 @@ import { saveBatchScores } from "@/app/actions/scores"
 import { Loader2, Play, Settings, Wifi, WifiOff } from "lucide-react"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, getRoundHoleInfo } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
-import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, parseHoleRange } from "@/lib/matchplay"
+import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, getScoreEntryPlayerId, parseHoleRange } from "@/lib/matchplay"
 import { L7Editor, L7OpenButton, L7Summary, L7HoleStatus, useL7Navigation, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
@@ -126,7 +126,7 @@ export function BulkScorecardEntry({
     })
 
     try {
-      const updates = Object.values(batchToSave).map(item => {
+      const updates = Object.values(batchToSave).sort((a, b) => a.timestamp - b.timestamp).map(item => {
         let grossStrokes: number | null = null
         let status: string | null = null
         if (item.value === '/') {
@@ -156,8 +156,11 @@ export function BulkScorecardEntry({
       ),canSync)
 
       // Clear from dirty list after successful save
-      for (const key of Object.keys(batchToSave)) {
-        if(!pendingChangesRef.current[key]) delete dirtyKeysRef.current[key]
+      for (const item of Object.values(batchToSave)) {
+        const scorerId = getScoreEntryPlayerId(selectedParticipants, item.partId)
+        const stillPending = Object.values(pendingChangesRef.current).some(pending =>
+          pending.holeId === item.holeId && getScoreEntryPlayerId(selectedParticipants, pending.partId) === scorerId)
+        if (!stillPending) delete dirtyKeysRef.current[`${scorerId}-${item.holeId}`]
       }
       const saved=Object.values(batchToSave)
       const persisted=JSON.parse(localStorage.getItem(queueKey)||'[]') as {participantId:string;holeId:string;timestamp:number}[]
@@ -194,11 +197,12 @@ export function BulkScorecardEntry({
       const stored=JSON.parse(localStorage.getItem(queueKey)||'[]') as {participantId:string;holeId:string;value:string;timestamp:number}[]
       const restored:Record<string,string>={}
       for(const item of stored) {
-        if(!selectedParticipants.some(p=>p.id===item.participantId)) continue
+        const scorerId = getScoreEntryPlayerId(selectedParticipants, item.participantId)
+        if(!selectedParticipants.some(p=>p.id===scorerId)) continue
         const key=`${item.participantId}-${item.holeId}`
         pendingChangesRef.current[key]={partId:item.participantId,holeId:item.holeId,value:item.value,timestamp:item.timestamp}
-        dirtyKeysRef.current[key]=true
-        restored[key]=item.value
+        dirtyKeysRef.current[`${scorerId}-${item.holeId}`]=true
+        restored[`${scorerId}-${item.holeId}`]=item.value
       }
       setLocalScores(prev=>({...prev,...restored}))
     } catch {setSyncError('Lokale Score-Warteschlange konnte nicht gelesen werden.')}

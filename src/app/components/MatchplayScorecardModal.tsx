@@ -8,8 +8,9 @@ import {
   getPlayingHandicap,
   getMatchAllowance,
   getStoredMatchPlayerAllowance,
-  getSharedBallNet,
   getSharedBallScorer,
+  getSharedBallScorecard,
+  usesSharedBall,
   getMatchHoleStrokesMap,
   getCompactName,
   parseHoleRange,
@@ -48,6 +49,7 @@ export function MatchplayScorecardModal({
   const match = round?.matches?.find((m: any) => m.id === selectedMatchForScorecard?.id) || selectedMatchForScorecard
 
   const isFoursomes = match.type === "FOURSOMES"
+  const sharedBall = usesSharedBall(match.type)
   const isTeamMatchplay = isFoursomes || match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
   const pIds = match.matchPlayers.map((mp: any) => mp.participantId)
   const players = pIds.map((id: string) => competition.participants.find((x: any) => x.id === id)).filter(Boolean)
@@ -165,17 +167,23 @@ export function MatchplayScorecardModal({
   const matchHoles = parseHoleRange(match.holeRange, roundHoles)
 
   if (isTeamMatchplay && (players.length === 4 || (isFoursomes && team1Players.length && team2Players.length))) {
-    p1 = isFoursomes ? getSharedBallScorer(team1Players) : team1Players[0]
-    p2 = isFoursomes ? undefined : team1Players[1]
-    p3 = isFoursomes ? getSharedBallScorer(team2Players) : team2Players[0]
-    p4 = isFoursomes ? undefined : team2Players[1]
+    const scorecardForSide = (side: typeof team1Players) => {
+      const scorer = getSharedBallScorer<{id: string; scores?: {roundId: string; holeId: string}[]}>(side)
+      return scorer && { ...scorer, scores: getSharedBallScorecard(scorer, side, round.id) }
+    }
+    p1 = sharedBall ? scorecardForSide(team1Players) : team1Players[0]
+    p2 = sharedBall ? undefined : team1Players[1]
+    p3 = sharedBall ? scorecardForSide(team2Players) : team2Players[0]
+    p4 = sharedBall ? undefined : team2Players[1]
 
     const hcp1 = getPlayingHandicap(p1, round)
     const hcp2 = getPlayingHandicap(p2 ?? p1, round)
     const hcp3 = getPlayingHandicap(p3, round)
     const hcp4 = getPlayingHandicap(p4 ?? p3, round)
 
-    const minPH = Math.min(hcp1, hcp2, hcp3, hcp4)
+    const minPH = sharedBall
+      ? Math.min(...players.map((player: {compHandicap?: number | null}) => getPlayingHandicap(player, round)))
+      : Math.min(hcp1, hcp2, hcp3, hcp4)
 
     const getPlayerMPAllowance = (pId: string, defVal: number) => {
       const mp = match.matchPlayers.find((x: any) => x.participantId === pId)
@@ -218,9 +226,9 @@ export function MatchplayScorecardModal({
   }
 
   const sharedName = (side: typeof team1Players) => side.map(p => getCompactName(p.userId ? p.user?.name : p.dummyName || "", allNames)).join(" / ")
-  const name1 = isFoursomes ? sharedName(team1Players) : getCompactName(p1.userId ? p1.user?.name : p1.dummyName || "", allNames)
+  const name1 = sharedBall ? sharedName(team1Players) : getCompactName(p1.userId ? p1.user?.name : p1.dummyName || "", allNames)
   const name2 = p2 ? getCompactName(p2.userId ? p2.user?.name : p2.dummyName || "", allNames) : ""
-  const name3 = isFoursomes ? sharedName(team2Players) : p3 ? getCompactName(p3.userId ? p3.user?.name : p3.dummyName || "", allNames) : ""
+  const name3 = sharedBall ? sharedName(team2Players) : p3 ? getCompactName(p3.userId ? p3.user?.name : p3.dummyName || "", allNames) : ""
   const name4 = p4 ? getCompactName(p4.userId ? p4.user?.name : p4.dummyName || "", allNames) : ""
 
   const frontHoleNums = matchHoles
@@ -300,9 +308,8 @@ export function MatchplayScorecardModal({
 
       netValuesAtHole[num] = { 1: net1, 2: net2, 3: net3, 4: net4 }
 
-      const teamNet = isFoursomes || match.type === "CHAPMAN" ? getSharedBallNet : Math.min
-      const teamNet1 = isTeamMatchplay ? teamNet(net1, net2) : net1
-      const teamNet2 = isTeamMatchplay ? teamNet(net3, net4) : net2
+      const teamNet1 = isTeamMatchplay && !sharedBall ? Math.min(net1, net2) : net1
+      const teamNet2 = isTeamMatchplay ? (sharedBall ? net3 : Math.min(net3, net4)) : net2
 
       if (teamNet1 !== 999 && teamNet2 !== 999) {
         if (teamNet1 < teamNet2) {

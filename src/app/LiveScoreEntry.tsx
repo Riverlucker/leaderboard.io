@@ -5,7 +5,7 @@ import { saveBatchScores } from "@/app/actions/scores"
 import { ArrowLeft, ArrowRight, Loader2, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertCircle, Save, BookOpen, Settings, Play } from "lucide-react"
 import { calculateCourseHandicap, getRoundHoleInfo, getHandicapStrokesOnHole } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
-import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, parseHoleRange } from "@/lib/matchplay"
+import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, getScoreEntryPlayerId, parseHoleRange } from "@/lib/matchplay"
 import { L7Editor, L7HoleStatus, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
@@ -173,7 +173,8 @@ export function LiveScoreEntry({
     // Also apply any queued items in chronological order (pending local unsaved edits take highest priority)
     for (const item of localQueue) {
       if (!mergedMap[item.holeId]) mergedMap[item.holeId] = {}
-      mergedMap[item.holeId][item.participantId] = item.value
+      const scorerId = getScoreEntryPlayerId(selectedParticipants, item.participantId)
+      mergedMap[item.holeId][scorerId] = item.value
     }
 
     setScoresByHole(mergedMap)
@@ -246,7 +247,7 @@ export function LiveScoreEntry({
       }
     }
 
-    const updates = Object.values(latestItemsMap).map(item => ({
+    const updates = Object.values(latestItemsMap).sort((a, b) => a.timestamp - b.timestamp).map(item => ({
       participantId: item.participantId,
       roundId: round.id,
       holeId: item.holeId,

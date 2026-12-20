@@ -8,7 +8,9 @@ import { Sparkles, Calendar, Award } from "lucide-react"
 import { 
   getPlayingHandicap, 
   getStoredMatchPlayerAllowance,
-  getSharedBallNet,
+  getSharedBallScorer,
+  getSharedBallScorecard,
+  usesSharedBall,
   getMatchAllowance, 
   getMatchHoleStrokesMap, 
   parseHoleRange, 
@@ -22,6 +24,7 @@ import type { ProfileParticipant } from "@/lib/profile-player"
 
 export function computeRyderCupStatus(match: any, round: any, competition: any, diamondTeamId: string, heartsTeamId: string) {
   const isFoursomes = match.type === "FOURSOMES"
+  const sharedBall = usesSharedBall(match.type)
   const isTeamMatchplay = isFoursomes || match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
 
   const getPlayerMPAllowance = (pId: string, defVal: number) => {
@@ -98,6 +101,16 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
     const strokesMap1_2 = getMatchHoleStrokesMap(matchHoles, round, allow1_2)
     const strokesMap2_1 = getMatchHoleStrokesMap(matchHoles, round, allow2_1)
     const strokesMap2_2 = getMatchHoleStrokesMap(matchHoles, round, allow2_2)
+    const sharedSide = (players: typeof t1Players, allowances: number[]) => {
+      const scorer = getSharedBallScorer<{id: string; scores?: {roundId: string; holeId: string}[]}>(players)
+      if (!scorer) return null
+      return {
+        scores: getSharedBallScorecard(scorer, players, round.id),
+        strokes: getMatchHoleStrokesMap(matchHoles, round, allowances[players.indexOf(scorer)] ?? 0),
+      }
+    }
+    const shared1 = sharedBall ? sharedSide(t1Players, [allow1_1, allow1_2]) : null
+    const shared2 = sharedBall ? sharedSide(t2Players, [allow2_1, allow2_2]) : null
 
     const getMatchHoleStrokes = (score: any) => {
       if (!score) return null
@@ -135,9 +148,12 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       const net2_1 = gross2_1 !== null && gross2_1 !== undefined ? (gross2_1 === 99 ? 99 : gross2_1 - (strokesMap2_1[holeNum] || 0)) : 999
       const net2_2 = gross2_2 !== null && gross2_2 !== undefined ? (gross2_2 === 99 ? 99 : gross2_2 - (strokesMap2_2[holeNum] || 0)) : 999
 
-      const teamNet = isFoursomes || match.type === "CHAPMAN" ? getSharedBallNet : Math.min
-      const best1 = teamNet(net1_1, net1_2)
-      const best2 = teamNet(net2_1, net2_2)
+      const sharedNet = (side: NonNullable<typeof shared1>) => {
+        const gross = getMatchHoleStrokes(side.scores.find(score => score.holeId === hole.id))
+        return gross == null ? 999 : gross === 99 ? 99 : gross - (side.strokes[holeNum] ?? 0)
+      }
+      const best1 = shared1 ? sharedNet(shared1) : Math.min(net1_1, net1_2)
+      const best2 = shared2 ? sharedNet(shared2) : Math.min(net2_1, net2_2)
 
       // Only count hole if both sides have entered at least one score on this hole
       if (best1 === 999 || best2 === 999) continue

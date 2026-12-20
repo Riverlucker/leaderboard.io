@@ -5,7 +5,7 @@ import { saveBatchScores } from "@/app/actions/scores"
 import { ArrowLeft, ArrowRight, Loader2, Wifi, WifiOff, RefreshCw, CheckCircle2, AlertCircle, Save, BookOpen, Settings, Play } from "lucide-react"
 import { calculateCourseHandicap, getRoundHoleInfo, getHandicapStrokesOnHole } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
-import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
+import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, parseHoleRange } from "@/lib/matchplay"
 import { L7Editor, L7HoleStatus, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
@@ -717,7 +717,10 @@ export function LiveScoreEntry({
           }
 
           const displayHandicap = matchplayAllowance !== null ? matchplayAllowance : courseHandicap
-          const strokesOnCurrentHole = getHandicapStrokesOnHole(displayHandicap, strokeIndex)
+          const usesTeamAllowance = playerMatch?.type === "CHAPMAN" || playerMatch?.type === "FOURSOMES"
+          const strokesOnCurrentHole = usesTeamAllowance
+            ? getMatchHoleStrokesMap(parseHoleRange(playerMatch.holeRange, round.holesPlayed), round, displayHandicap)[currentHole.number] ?? 0
+            : getHandicapStrokesOnHole(displayHandicap, strokeIndex)
 
           const teamIdx = competition?.teams?.findIndex((t: any) => t.id === p.teamId) ?? -1
           const teamConfig = (isTeamComp && p.team) ? getTeamColorConfig(p.team.color, teamIdx === -1 ? pIdx : teamIdx) : null
@@ -752,7 +755,7 @@ export function LiveScoreEntry({
                         className="inline-flex items-center justify-center bg-cyan-100 text-cyan-800 font-extrabold text-[9px] px-1.5 py-0.2 rounded border border-cyan-300 font-mono"
                         title={`${strokesOnCurrentHole} Vorgabestriche auf diesem Loch`}
                       >
-                        {Array.from({ length: strokesOnCurrentHole }).map(() => "•").join("")}
+                        {"•".repeat(Math.floor(strokesOnCurrentHole))}{strokesOnCurrentHole % 1 !== 0 ? "½" : ""}
                       </span>
                     )}
                     {/* Mini trail of entered scores on other holes (clickable to jump) */}

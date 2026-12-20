@@ -8,6 +8,7 @@ import { atomic } from "@/lib/transaction"
 import { requireUser, requireAdmin, assertScoreAccess, assertRoundCompetition, assertParticipantCompetition, assertTeeCourse } from "@/lib/access"
 import { assertScoreValue, assertPlayingHandicap } from "@/lib/access-policy"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, calculateStablefordPoints, getRoundHoleInfo } from "@/lib/scoring"
+import { getSharedBallScorer } from "@/lib/matchplay"
 
 interface BatchScoreInput {
   participantId: string
@@ -38,7 +39,17 @@ export async function saveBatchScores(
     if (["WINTERCUP", "CL_FORMAT"].includes(competition.type)) throw new Error("Für dieses Format die Match-Ergebniseingabe verwenden.")
     const scores = []
     const details: string[] = []
-    const loadRound = (id: string) => db.round.findUniqueOrThrow({where: {id}, include: {tee: true, course: {include: {tees: true, holes: true}}}})
+    const loadRound = (id: string) => db.round.findUniqueOrThrow({
+      where: {id},
+      include: {
+        tee: true,
+        course: {include: {tees: true, holes: true}},
+        matches: {
+          where: {type: "FOURSOMES"},
+          select: {matchPlayers: {select: {participant: {select: {id: true, teamId: true}}}}},
+        },
+      },
+    })
     const loadParticipant = (id: string) => db.participant.findUniqueOrThrow({where: {id}, include: {user: {select: {name: true}}, manualRoundHandicaps: {include: {tee: true}}}})
     const rounds = new Map<string, Awaited<ReturnType<typeof loadRound>>>()
     const participants = new Map<string, Awaited<ReturnType<typeof loadParticipant>>>()
@@ -54,6 +65,13 @@ export async function saveBatchScores(
       const hole = round.course.holes.find(h => h.id === input.holeId)
       if (!hole || hole.courseId !== round.courseId) throw new Error("Loch gehört nicht zum Golfplatz der Runde.")
       await assertScoreAccess(actor, participant.id, round.id, compId, hole.number, db, permissions)
+      const sharedBallMatch = round.matches?.find(match => match.matchPlayers.some(entry => entry.participant.id === participant.id))
+      if (sharedBallMatch && participant.teamId) {
+        const side = sharedBallMatch.matchPlayers.map(entry => entry.participant).filter(player => player.teamId === participant.teamId)
+        if (getSharedBallScorer(side)?.id !== participant.id) {
+          throw new Error("Bitte neu laden und den gemeinsamen Score des Vierers eingeben.")
+        }
+      }
       let l7Values: ReturnType<typeof validateL7> | undefined
       if (input.l7) {
         const setting = await db.l7Setting.findUnique({where: {participantId_roundId: {participantId: participant.id, roundId: round.id}}})

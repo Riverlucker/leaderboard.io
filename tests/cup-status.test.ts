@@ -56,4 +56,26 @@ describe("Ryder-Cup-Matchabschluss",()=>{
     })
     expect(calculateRyderCupPoints(competition)).toMatchObject({ diamondPoints: 0, heartsPoints: 1 })
   })
+  it("verteilt 1½ Chapman-Schläge auf die beiden schwersten Löcher und entscheidet Gleichstand brutto",()=>{
+    const {players}=fixture([5,5],[5,5])
+    const match={id:"m",type:"CHAPMAN",holeRange:"1-9",matchPlayers:[
+      {participantId:"a"},{participantId:"aa"},{participantId:"b",handicapAllowance:1,halfStrokeAllowance:true},
+      {participantId:"bb",handicapAllowance:1,halfStrokeAllowance:true},
+    ]}
+    const competition={participants:[...players,{...players[0],id:"aa",scores:[]},{...players[1],id:"bb",scores:[]}]}
+    expect(computeRyderCupStatus(match,round,competition,"diamonds","hearts")).toMatchObject({
+      holesPlayed:2,lead:-2,team2Allowance:[1.5,1.5],
+    })
+  })
+  it("wertet einen Einzelspieler gegen einen klassischen Vierer als ein Match",()=>{
+    const {players}=fixture([4],[4])
+    const match={id:"m",type:"FOURSOMES",holeRange:"1-9",matchPlayers:[
+      {participantId:"a",handicapAllowance:0},{participantId:"b",handicapAllowance:5},{participantId:"bb",handicapAllowance:5},
+    ]}
+    const competition={participants:[...players,{...players[1],id:"bb",scores:[]}]}
+    const result=computeRyderCupStatus(match,round,competition,"diamonds","hearts")
+    expect(result).toMatchObject({holesPlayed:1,lead:-1,isTeamMatchplay:true})
+    expect(result.team1Players).toHaveLength(1)
+    expect(result.team2Players).toHaveLength(2)
+  })
 })

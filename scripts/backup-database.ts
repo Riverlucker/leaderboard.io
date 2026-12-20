@@ -20,7 +20,7 @@ async function main() {
   mkdirSync("scratch", {recursive:true})
   // Ignored local file contains sensitive data. Never commit or print its contents.
   const path = `scratch/db-backup-${new Date().toISOString().replace(/[:.]/g,"-")}.json.gz`
-  const schemaVersion = snapshot.Match.some(m => "pendingOpponentName" in m) ? 6 : snapshot.Match.some(m => "officialResult" in m) ? 5 : snapshot.L7Setting ? 4 : snapshot.ProfileInvitation ? 3 : snapshot.Match.some(m=>"weight" in m) ? 2 : 1
+  const schemaVersion = snapshot.MatchPlayer.some(p => "halfStrokeAllowance" in p) ? 7 : snapshot.Match.some(m => "pendingOpponentName" in m) ? 6 : snapshot.Match.some(m => "officialResult" in m) ? 5 : snapshot.L7Setting ? 4 : snapshot.ProfileInvitation ? 3 : snapshot.Match.some(m=>"weight" in m) ? 2 : 1
   writeFileSync(path,gzipSync(JSON.stringify({createdAt:new Date().toISOString(),schemaVersion,tables:snapshot})))
   console.log(JSON.stringify({path, counts:Object.fromEntries(Object.entries(snapshot).map(([table,rows]) => [table,rows.length]))},null,2))
 }

@@ -193,6 +193,7 @@ model MatchPlayer {
   participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   handicapAllowance Int?
+  halfStrokeAllowance Boolean @default(false)
 }
 
 model Score {

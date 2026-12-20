@@ -82,7 +82,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       session: "Tag 2 NM",
       date: "So, 20.12.",
       course: "Son Gual",
-      format: "9L Chapman-Vierer (3 Pkt)",
+      format: "9L: 2 Chapman-Vierer und 1 Solo gegen Vierer (3 Pkt)",
       shuttle: "17:30 (Rückfahrt)",
       teeTimes: "14:10 – 14:40",
       estEnd: "~17:00",
@@ -361,9 +361,9 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
                   <span className="font-mono text-cyan-700">NM 14:10 - 14:40</span>
                   <span className="bg-cyan-100 text-cyan-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">9 Loch</span>
                 </div>
-                <div className="font-black text-slate-900 text-xs">Chapman-Vierer (3 Punkte)</div>
+                <div className="font-black text-slate-900 text-xs">Nachmittagsmatches (3 Punkte)</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  3 Chapman-Matches mit 60/40-Vorgabe*.
+                  Zwei Chapman-Vierer mit 60/40-Vorgabe* und ein Solo gegen einen klassischen Vierer.
                 </div>
               </div>
             </div>
@@ -425,7 +425,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       <div className="bg-white rounded-2xl border border-slate-200 p-4 text-xs text-slate-700 space-y-2">
         <h3 className="font-black text-slate-900">* Vorgabe für Chapman-Vierer</h3>
         <p>Team-Vorgabe = (60% des niedrigeren Course Handicaps) + (40% des höheren Course Handicaps).</p>
-        <p>Im Chapman-Vierer über 9 Loch wird die Differenz der Team-Vorgaben halbiert.</p>
+        <p>Im Chapman-Vierer über 9 Loch wird die Differenz der Team-Vorgaben halbiert. In Son Gual wird sie auf den nächsten halben Schlag gerundet. Der halbe Schlag gilt am nächsten Loch in der Reihenfolge des Stroke Index und entscheidet dort bei gleichem Bruttoscore.</p>
       </div>
     </div>
   )
@@ -499,9 +499,9 @@ export function RyderCupRulesTab() {
             <div className="pt-2 border-t border-slate-150">
               <div className="font-black text-slate-900 text-sm">B) Chapman-Vierer (Tag 1 und 2, nachmittags)</div>
               <p className="mt-0.5">
-                Drei Matches über die ersten 9 Loch. Beide Partner schlagen ab. Schlag 2 wird jeweils über Kreuz mit dem Ball des Partners gespielt. Ab Schlag 3 wird der beste Ball gewählt und abwechselnd eingelocht.
+                Die Chapman-Vierer gehen über die ersten 9 Loch. Beide Partner schlagen ab. Schlag 2 wird jeweils über Kreuz mit dem Ball des Partners gespielt. Ab Schlag 3 wird der beste Ball gewählt und abwechselnd eingelocht.
                 <br />
-                <span className="text-slate-900 font-bold">60/40-Formel:</span> Team-Vorgabe = (60% des niedrigeren Course Handicaps) + (40% des höheren Course Handicaps). Die Differenz beider Teams wird halbiert (da 9 Loch) und dem Team mit höherem Wert gutgeschrieben.
+                <span className="text-slate-900 font-bold">60/40-Formel:</span> Team-Vorgabe = (60% des niedrigeren Course Handicaps) + (40% des höheren Course Handicaps). Die Differenz beider Teams wird für 9 Loch halbiert und dem Team mit höherem Wert gutgeschrieben. In Son Gual wird auf halbe Schläge gerundet. In der weiteren Sonntagsbegegnung spielt Quirin seinen eigenen Ball gegen Tobi und Henning, die ihren Ball abwechselnd spielen und gemeinsam 5 Schläge erhalten.
               </p>
             </div>
 

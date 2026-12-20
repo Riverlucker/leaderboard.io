@@ -16,11 +16,13 @@ async function main() {
     const l7 = readFileSync("prisma/migrations/20261201190000_l7_stats/migration.sql","utf8")
     const officialResults = readFileSync("prisma/migrations/20261219180000_match_official_result/migration.sql","utf8")
     const pendingOpponent = readFileSync("prisma/migrations/20261220100000_match_pending_opponent/migration.sql","utf8")
+    const halfStrokes = readFileSync("prisma/migrations/20261220120000_match_half_strokes/migration.sql","utf8")
     if (version >= 2) await db.exec(stabilization)
     if (version >= 3) await db.exec(profiles)
     if (version >= 4) await db.exec(l7)
     if (version >= 5) await db.exec(officialResults)
     if (version >= 6) await db.exec(pendingOpponent)
+    if (version >= 7) await db.exec(halfStrokes)
     await db.transaction(async tx => {
       for (const [table, rows] of Object.entries(backup.tables)) {
         if (!/^[A-Za-z][A-Za-z0-9]*$/.test(table)) throw new Error("Ungültige Tabelle.")
@@ -38,6 +40,7 @@ async function main() {
     if (version < 4) await db.transaction(tx => tx.exec(l7))
     if (version < 5) await db.transaction(tx => tx.exec(officialResults))
     if (version < 6) await db.transaction(tx => tx.exec(pendingOpponent))
+    if (version < 7) await db.transaction(tx => tx.exec(halfStrokes))
     for (const row of (await db.query<{id:string;weight:number|null}>(`SELECT id,weight FROM "Match"`)).rows) {
       if (oldWeights.get(row.id) !== row.weight) throw new Error("Matchgewicht wurde verändert.")
     }

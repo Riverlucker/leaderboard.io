@@ -7,6 +7,8 @@ import React from "react"
 import { Sparkles, Calendar, Award } from "lucide-react"
 import { 
   getPlayingHandicap, 
+  getStoredMatchPlayerAllowance,
+  getSharedBallNet,
   getMatchAllowance, 
   getMatchHoleStrokesMap, 
   parseHoleRange, 
@@ -19,21 +21,22 @@ import type { ProfileParticipant } from "@/lib/profile-player"
 
 
 export function computeRyderCupStatus(match: any, round: any, competition: any, diamondTeamId: string, heartsTeamId: string) {
-  const isTeamMatchplay = match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
+  const isFoursomes = match.type === "FOURSOMES"
+  const isTeamMatchplay = isFoursomes || match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
 
   const getPlayerMPAllowance = (pId: string, defVal: number) => {
     const mp = match.matchPlayers?.find((x: any) => x.participantId === pId)
-    if (mp && mp.handicapAllowance !== null && mp.handicapAllowance !== undefined) {
-      return mp.handicapAllowance
-    }
-    return defVal
+    return getStoredMatchPlayerAllowance(mp) ?? defVal
   }
 
   if (isTeamMatchplay) {
     const pIds = match.matchPlayers.map((mp: any) => mp.participantId)
     const players = pIds.map((id: string) => competition.participants.find((p: any) => p.id === id)).filter(Boolean)
 
-    if (players.length < 4) {
+    let t1Players = players.filter((p: any) => p.teamId === diamondTeamId)
+    let t2Players = players.filter((p: any) => p.teamId === heartsTeamId)
+    const soloFoursomes = isFoursomes && players.length === 3 && t1Players.length >= 1 && t2Players.length >= 1
+    if (players.length < 4 && !soloFoursomes) {
       return {
         statusText: "Setup Pending",
         holesPlayed: 0,
@@ -49,26 +52,23 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       }
     }
 
-    let t1Players = players.filter((p: any) => p.teamId === diamondTeamId)
-    let t2Players = players.filter((p: any) => p.teamId === heartsTeamId)
-
-    if (t1Players.length !== 2 || t2Players.length !== 2) {
+    if (!soloFoursomes && (t1Players.length !== 2 || t2Players.length !== 2)) {
       t1Players = [players[0], players[1]]
       t2Players = [players[2], players[3]]
     }
 
     const hcp1_1 = getPlayingHandicap(t1Players[0], round)
-    const hcp1_2 = getPlayingHandicap(t1Players[1], round)
+    const hcp1_2 = getPlayingHandicap(t1Players[1] ?? t1Players[0], round)
     const hcp2_1 = getPlayingHandicap(t2Players[0], round)
-    const hcp2_2 = getPlayingHandicap(t2Players[1], round)
+    const hcp2_2 = getPlayingHandicap(t2Players[1] ?? t2Players[0], round)
 
     const minPH = Math.min(hcp1_1, hcp1_2, hcp2_1, hcp2_2)
     const percentage = parseAllowancePercentage(match.allowanceType)
 
     const allow1_1 = getPlayerMPAllowance(t1Players[0].id, Math.round((hcp1_1 - minPH) * percentage))
-    const allow1_2 = getPlayerMPAllowance(t1Players[1].id, Math.round((hcp1_2 - minPH) * percentage))
+    const allow1_2 = t1Players[1] ? getPlayerMPAllowance(t1Players[1].id, Math.round((hcp1_2 - minPH) * percentage)) : 0
     const allow2_1 = getPlayerMPAllowance(t2Players[0].id, Math.round((hcp2_1 - minPH) * percentage))
-    const allow2_2 = getPlayerMPAllowance(t2Players[1].id, Math.round((hcp2_2 - minPH) * percentage))
+    const allow2_2 = t2Players[1] ? getPlayerMPAllowance(t2Players[1].id, Math.round((hcp2_2 - minPH) * percentage)) : 0
 
     const roundHoles = round.holesPlayed && round.holesPlayed.length > 0
       ? [...round.holesPlayed].sort((a: number, b: number) => a - b)
@@ -135,8 +135,9 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       const net2_1 = gross2_1 !== null && gross2_1 !== undefined ? (gross2_1 === 99 ? 99 : gross2_1 - (strokesMap2_1[holeNum] || 0)) : 999
       const net2_2 = gross2_2 !== null && gross2_2 !== undefined ? (gross2_2 === 99 ? 99 : gross2_2 - (strokesMap2_2[holeNum] || 0)) : 999
 
-      const best1 = Math.min(net1_1, net1_2)
-      const best2 = Math.min(net2_1, net2_2)
+      const teamNet = isFoursomes || match.type === "CHAPMAN" ? getSharedBallNet : Math.min
+      const best1 = teamNet(net1_1, net1_2)
+      const best2 = teamNet(net2_1, net2_2)
 
       // Only count hole if both sides have entered at least one score on this hole
       if (best1 === 999 || best2 === 999) continue
@@ -657,7 +658,8 @@ export function RyderCupMainStandings({
                 const status = computeRyderCupStatus(match, round, competition, diamondTeam.id, heartsTeam.id)
                 const isFinished = status.isFinished
                 const playersPerSide = status.isTeamMatchplay ? 2 : 1
-                const isPairingPending = status.team1Players.length !== playersPerSide || status.team2Players.length !== playersPerSide
+                const soloFoursomes = match.type === "FOURSOMES" && status.team1Players.length + status.team2Players.length === 3
+                const isPairingPending = !soloFoursomes && (status.team1Players.length !== playersPerSide || status.team2Players.length !== playersPerSide)
                 const lead = status.lead
                 const holesPlayed = status.holesPlayed
 

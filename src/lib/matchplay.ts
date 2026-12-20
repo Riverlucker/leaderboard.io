@@ -70,10 +70,26 @@ export function getMatchAllowance(match: MatchInfo, hcpA: number, hcpB: number) 
   return Math.round(diff * percentage)
 }
 
-export function getPlayerCalculatedAllowance(mp: {participantId: string; handicapAllowance?: number | null}, match: MatchInfo, round: RoundInfo, participants: PlayerInfo[]) {
-  if (mp.handicapAllowance !== null && mp.handicapAllowance !== undefined) {
-    return mp.handicapAllowance
-  }
+type MatchPlayerAllowance = { handicapAllowance?: number | null; halfStrokeAllowance?: boolean }
+
+export function getSharedBallScorer<T extends { id: string }>(players: readonly T[]): T | undefined {
+  return [...players].sort((a, b) => a.id.localeCompare(b.id))[0]
+}
+
+export function getSharedBallNet(first: number, second: number) {
+  if (first === 999) return second
+  if (second === 999 || first === second) return first
+  return 999
+}
+
+export function getStoredMatchPlayerAllowance(mp?: MatchPlayerAllowance | null) {
+  if (mp?.handicapAllowance == null) return null
+  return mp.handicapAllowance + (mp.halfStrokeAllowance ? 0.5 : 0)
+}
+
+export function getPlayerCalculatedAllowance(mp: MatchPlayerAllowance & { participantId: string }, match: MatchInfo, round: RoundInfo, participants: PlayerInfo[]) {
+  const stored = getStoredMatchPlayerAllowance(mp)
+  if (stored !== null) return stored
   const p = participants.find((x) => x.id === mp.participantId)
   if (!p) return 0
 
@@ -230,7 +246,7 @@ export function getMatchHoleStrokesMap(matchHoles: number[], round: RoundInfo, a
   const strokesMap: Record<number, number> = {}
   for (let i = 0; i < N; i++) {
     const hInfo = holeInfos[i]
-    strokesMap[hInfo.num] = base + (i < remainder ? 1 : 0)
+    strokesMap[hInfo.num] = base + Math.max(0, Math.min(1, remainder - i))
   }
   return strokesMap
 }

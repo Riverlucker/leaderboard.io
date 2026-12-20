@@ -11,7 +11,8 @@ import {
   RyderCupHeroBanner, 
   RyderCupMainStandings, 
   RyderCupMvpStandings, 
-  RyderCupDonutStandings 
+  RyderCupDonutStandings,
+  computeRyderCupStatus
 } from "./components/RyderCupBoard"
 import { RyderCupAgendaTab, RyderCupRulesTab } from "./components/RyderCupAgendaRules"
 import { WintercupView } from "./components/WintercupView"
@@ -115,7 +116,7 @@ const getTeamRowStyle = (team: any, teams: any[] = []) => {
 
 
 
-import { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName } from "@/lib/matchplay"
+import { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName, getSharedBallScorer, getStoredMatchPlayerAllowance } from "@/lib/matchplay"
 export { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName } from "@/lib/matchplay"
 
 interface CompetitionClientViewProps {
@@ -634,11 +635,22 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
   }
 
   const selectedScoringRound = competition.rounds.find((r: any) => r.id === selectedRoundId) || competition.rounds[0]
-  const selectedScoringPlayers = competition.participants.filter((p: any) => selectedPlayerIds.includes(p.id))
-
   const scoringMatch = selectedScoringRound?.matches?.find((m: any) => 
     m.matchPlayers.some((mp: any) => selectedPlayerIds.includes(mp.participantId))
   )
+  type ScoringParticipant = ProfileParticipant & {id: string; teamId?: string | null}
+  const normalScoringPlayers = competition.participants.filter((p: ScoringParticipant) => selectedPlayerIds.includes(p.id))
+  const selectedScoringPlayers = scoringMatch?.type === "FOURSOMES"
+    ? competition.teams.flatMap((team: {id: string}) => {
+        const side = competition.participants.filter((p: ScoringParticipant) => p.teamId === team.id
+          && scoringMatch.matchPlayers.some((mp: {participantId: string}) => mp.participantId === p.id))
+        const scorer = getSharedBallScorer<ScoringParticipant>(side)
+        if (!scorer) return []
+        if (side.length === 1) return [scorer]
+        const name = side.map((p: ScoringParticipant) => p.user?.name || p.dummyName).filter(Boolean).join(" / ")
+        return [{ ...scorer, dummyName: name, user: { ...scorer.user, name } }]
+      })
+    : normalScoringPlayers
   const roundHoles = selectedScoringRound?.holesPlayed && selectedScoringRound.holesPlayed.length > 0
     ? [...selectedScoringRound.holesPlayed].sort((a: number, b: number) => a - b)
     : Array.from({ length: 18 }, (_, i) => i + 1)
@@ -938,13 +950,27 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
 // --- RELOCATED END ---
 
   const computeMatchplayStatus = (match: any, round: any) => {
+    if (isRyderCup && (match.type === "CHAPMAN" || match.type === "FOURSOMES")) {
+      const diamond = competition.teams.find((team: { name: string }) => team.name === "Team Diamond")
+      const hearts = competition.teams.find((team: { name: string }) => team.name === "Team Hearts")
+      if (diamond && hearts) {
+        const status = computeRyderCupStatus(match, round, competition, diamond.id, hearts.id)
+        const name = (player?: ProfileParticipant) => player?.user?.name || player?.dummyName || ""
+        return {
+          ...status, allowance: 0,
+          player1Name: name(status.team1Players[0]), player2Name: name(status.team1Players[1]),
+          player3Name: name(status.team2Players[0]), player4Name: name(status.team2Players[1]),
+          player1Allowance: status.team1Allowance[0] ?? 0, player2Allowance: status.team1Allowance[1] ?? 0,
+          player3Allowance: status.team2Allowance[0] ?? 0, player4Allowance: status.team2Allowance[1] ?? 0,
+        }
+      }
+    }
     const isTeamMatchplay = match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
 
     const getPlayerMPAllowance = (pId: string, defVal: number) => {
       const mp = match.matchPlayers.find((x: any) => x.participantId === pId)
-      if (mp && mp.handicapAllowance !== null && mp.handicapAllowance !== undefined) {
-        return mp.handicapAllowance
-      }
+      const stored = getStoredMatchPlayerAllowance(mp)
+      if (stored !== null) return stored
       return defVal
     }
 

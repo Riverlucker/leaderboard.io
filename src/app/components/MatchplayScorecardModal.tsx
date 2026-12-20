@@ -7,6 +7,9 @@ import { formatCupScore, formatOfficialRyderCupResult, readOfficialRyderCupResul
 import {
   getPlayingHandicap,
   getMatchAllowance,
+  getStoredMatchPlayerAllowance,
+  getSharedBallNet,
+  getSharedBallScorer,
   getMatchHoleStrokesMap,
   getCompactName,
   parseHoleRange,
@@ -44,14 +47,18 @@ export function MatchplayScorecardModal({
   const round = competition?.rounds?.find((r: any) => r.id === selectedMatchRoundForScorecard?.id) || selectedMatchRoundForScorecard
   const match = round?.matches?.find((m: any) => m.id === selectedMatchForScorecard?.id) || selectedMatchForScorecard
 
-  const isTeamMatchplay = match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
+  const isFoursomes = match.type === "FOURSOMES"
+  const isTeamMatchplay = isFoursomes || match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
   const pIds = match.matchPlayers.map((mp: any) => mp.participantId)
   const players = pIds.map((id: string) => competition.participants.find((x: any) => x.id === id)).filter(Boolean)
 
   let team1Players: any[] = []
   let team2Players: any[] = []
 
-  if (isTeamMatchplay && players.length === 4) {
+  if (isFoursomes && players.length === 3) {
+    team1Players = players.filter((p: {teamId: string}) => p.teamId === competition.teams[0]?.id)
+    team2Players = players.filter((p: {teamId: string}) => p.teamId === competition.teams[1]?.id)
+  } else if (isTeamMatchplay && players.length === 4) {
     if (competition.teams && competition.teams.length >= 2) {
       const team1Id = competition.teams[0].id
       const team2Id = competition.teams[1].id
@@ -157,33 +164,30 @@ export function MatchplayScorecardModal({
 
   const matchHoles = parseHoleRange(match.holeRange, roundHoles)
 
-  if (isTeamMatchplay && players.length === 4) {
-    p1 = team1Players[0]
-    p2 = team1Players[1]
-    p3 = team2Players[0]
-    p4 = team2Players[1]
+  if (isTeamMatchplay && (players.length === 4 || (isFoursomes && team1Players.length && team2Players.length))) {
+    p1 = isFoursomes ? getSharedBallScorer(team1Players) : team1Players[0]
+    p2 = isFoursomes ? undefined : team1Players[1]
+    p3 = isFoursomes ? getSharedBallScorer(team2Players) : team2Players[0]
+    p4 = isFoursomes ? undefined : team2Players[1]
 
     const hcp1 = getPlayingHandicap(p1, round)
-    const hcp2 = getPlayingHandicap(p2, round)
+    const hcp2 = getPlayingHandicap(p2 ?? p1, round)
     const hcp3 = getPlayingHandicap(p3, round)
-    const hcp4 = getPlayingHandicap(p4, round)
+    const hcp4 = getPlayingHandicap(p4 ?? p3, round)
 
     const minPH = Math.min(hcp1, hcp2, hcp3, hcp4)
 
     const getPlayerMPAllowance = (pId: string, defVal: number) => {
       const mp = match.matchPlayers.find((x: any) => x.participantId === pId)
-      if (mp && mp.handicapAllowance !== null && mp.handicapAllowance !== undefined) {
-        return mp.handicapAllowance
-      }
-      return defVal
+      return getStoredMatchPlayerAllowance(mp) ?? defVal
     }
 
     const percentage = parseAllowancePercentage(match.allowanceType)
 
     p1Allowance = getPlayerMPAllowance(p1.id, Math.round((hcp1 - minPH) * percentage))
-    p2Allowance = getPlayerMPAllowance(p2.id, Math.round((hcp2 - minPH) * percentage))
+    p2Allowance = p2 ? getPlayerMPAllowance(p2.id, Math.round((hcp2 - minPH) * percentage)) : 0
     p3Allowance = getPlayerMPAllowance(p3.id, Math.round((hcp3 - minPH) * percentage))
-    p4Allowance = getPlayerMPAllowance(p4.id, Math.round((hcp4 - minPH) * percentage))
+    p4Allowance = p4 ? getPlayerMPAllowance(p4.id, Math.round((hcp4 - minPH) * percentage)) : 0
 
     strokesMap1 = getMatchHoleStrokesMap(matchHoles, round, p1Allowance)
     strokesMap2 = getMatchHoleStrokesMap(matchHoles, round, p2Allowance)
@@ -213,9 +217,10 @@ export function MatchplayScorecardModal({
     strokesMap2 = getMatchHoleStrokesMap(matchHoles, round, p2Allowance)
   }
 
-  const name1 = getCompactName(p1.userId ? p1.user?.name : p1.dummyName || "", allNames)
+  const sharedName = (side: typeof team1Players) => side.map(p => getCompactName(p.userId ? p.user?.name : p.dummyName || "", allNames)).join(" / ")
+  const name1 = isFoursomes ? sharedName(team1Players) : getCompactName(p1.userId ? p1.user?.name : p1.dummyName || "", allNames)
   const name2 = p2 ? getCompactName(p2.userId ? p2.user?.name : p2.dummyName || "", allNames) : ""
-  const name3 = p3 ? getCompactName(p3.userId ? p3.user?.name : p3.dummyName || "", allNames) : ""
+  const name3 = isFoursomes ? sharedName(team2Players) : p3 ? getCompactName(p3.userId ? p3.user?.name : p3.dummyName || "", allNames) : ""
   const name4 = p4 ? getCompactName(p4.userId ? p4.user?.name : p4.dummyName || "", allNames) : ""
 
   const frontHoleNums = matchHoles
@@ -295,8 +300,9 @@ export function MatchplayScorecardModal({
 
       netValuesAtHole[num] = { 1: net1, 2: net2, 3: net3, 4: net4 }
 
-      const teamNet1 = isTeamMatchplay ? Math.min(net1, net2) : net1
-      const teamNet2 = isTeamMatchplay ? Math.min(net3, net4) : net2
+      const teamNet = isFoursomes || match.type === "CHAPMAN" ? getSharedBallNet : Math.min
+      const teamNet1 = isTeamMatchplay ? teamNet(net1, net2) : net1
+      const teamNet2 = isTeamMatchplay ? teamNet(net3, net4) : net2
 
       if (teamNet1 !== 999 && teamNet2 !== 999) {
         if (teamNet1 < teamNet2) {
@@ -474,9 +480,10 @@ export function MatchplayScorecardModal({
                   {markerMarkup}
                   {strokeCount > 0 && (
                     <div className="absolute top-1 right-1 flex space-x-[1.5px]" title={`${strokeCount} allowance strokes given on this hole`}>
-                      {Array.from({ length: strokeCount }).map((_, idx) => (
+                      {Array.from({ length: Math.floor(strokeCount) }).map((_, idx) => (
                         <div key={idx} className="w-[4px] h-[4px] bg-cyan-500 rounded-full" />
                       ))}
+                      {strokeCount % 1 !== 0 && <span className="text-[8px] leading-none text-cyan-700">½</span>}
                     </div>
                   )}
                 </div>
@@ -633,7 +640,7 @@ export function MatchplayScorecardModal({
               </div>
               <div>
                 <span className="font-bold text-slate-600 block">Calculation Method</span>
-                <span className="text-sm font-black text-slate-900">{match.allowanceType || "75%"} base</span>
+                  <span className="text-sm font-black text-slate-900">{isFoursomes ? "Solo gegen klassischen Vierer" : match.allowanceType || "75%"}</span>
               </div>
               {competition.shortTrackLimit !== null && competition.shortTrackLimit !== undefined && (
                 <div>

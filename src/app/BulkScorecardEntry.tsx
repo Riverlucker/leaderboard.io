@@ -5,7 +5,7 @@ import { saveBatchScores } from "@/app/actions/scores"
 import { Loader2, Play, Settings, Wifi, WifiOff } from "lucide-react"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, getRoundHoleInfo } from "@/lib/scoring"
 import { getTeamColorConfig } from "@/lib/teamColors"
-import { getPlayerCalculatedAllowance } from "@/lib/matchplay"
+import { getMatchHoleStrokesMap, getPlayerCalculatedAllowance, parseHoleRange } from "@/lib/matchplay"
 import { L7Editor, L7OpenButton, L7Summary, L7HoleStatus, useL7Navigation, useScoringOffline } from './components/L7Scoring'
 import { serializeScoreSync } from '@/lib/score-sync'
 
@@ -426,6 +426,9 @@ export function BulkScorecardEntry({
               }
 
               const displayHandicap = matchplayAllowance !== null ? matchplayAllowance : courseHandicap
+              const teamStrokes = playerMatch?.type === "CHAPMAN" || playerMatch?.type === "FOURSOMES"
+                ? getMatchHoleStrokesMap(parseHoleRange(playerMatch.holeRange, round.holesPlayed), round, displayHandicap)
+                : null
 
               const teamIdx = competition?.teams?.findIndex((t: any) => t.id === p.teamId) ?? -1
               const teamConfig = (isTeamComp && p.team) ? getTeamColorConfig(p.team.color, teamIdx === -1 ? pIndex : teamIdx) : null
@@ -447,8 +450,8 @@ export function BulkScorecardEntry({
                     const hole = course.holes.find((h: any) => h.number === holeNum)
                     const adjusted = getRoundHoleInfo(round, holeNum)
                     const holeStrokeIndex = adjusted ? adjusted.strokeIndex : (hole?.strokeIndex || 1)
-                    const hcpStrokes = getHandicapStrokesOnHole(displayHandicap, holeStrokeIndex)
-                    const shotsMarkup = hcpStrokes === 1 ? "|" : hcpStrokes >= 2 ? "||" : ""
+                    const hcpStrokes = teamStrokes ? teamStrokes[holeNum] ?? 0 : getHandicapStrokesOnHole(displayHandicap, holeStrokeIndex)
+                    const shotsMarkup = hcpStrokes > 0 ? "|".repeat(Math.min(2, Math.floor(hcpStrokes))) + (hcpStrokes % 1 ? "½" : "") : ""
                     return (
                       <td key={`shots-${p.id}-${holeNum}`} className={`p-1 text-center border-r border-slate-200/80 border-b border-slate-100/60 text-xs font-mono font-black ${teamConfig ? `${teamConfig.bg} ${teamConfig.textLight}` : 'bg-white/10 text-cyan-650'}`}>
                         {shotsMarkup}

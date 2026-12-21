@@ -20,6 +20,7 @@ import {
 } from "@/lib/matchplay"
 import { PlayerAvatar } from "./PlayerAvatar"
 import { PlayerStars } from "./PlayerStars"
+import { RyderCupCelebration } from "./RyderCupCelebration"
 import type { ProfileParticipant } from "@/lib/profile-player"
 
 
@@ -465,6 +466,9 @@ export function calculateRyderCupPoints(competition: any) {
 // 1. HERO BANNER (Shown at the top of the Leaderboard tab)
 export function RyderCupHeroBanner({ competition }: { competition: any }) {
   const { diamondPoints, heartsPoints, totalPoints, winningPoints } = calculateRyderCupPoints(competition)
+  if (competition.uniqueSlug?.toLowerCase() === "trrc26") {
+    return <RyderCupCelebration diamondPoints={diamondPoints} heartsPoints={heartsPoints} />
+  }
   const barTotal = totalPoints || 1
 
   return (

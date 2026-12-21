@@ -1,0 +1,35 @@
+.banner {
+  background:
+    radial-gradient(ellipse at 75% -35%, #4f74ee 0, transparent 65%),
+    linear-gradient(120deg, #0b142d, #172f70 68%, #142653);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  user-select: none;
+  line-height: 1;
+  filter: drop-shadow(0 3px 4px #07122c55);
+  animation: parade ease-in forwards;
+}
+
+@keyframes parade {
+  0% { opacity: 0; transform: translate3d(0, -2rem, 0) rotate(-22deg) scale(.8); }
+  12% { opacity: 1; }
+  40% { transform: translate3d(calc(var(--drift) * .65), 35dvh, 0) rotate(calc(var(--spin) * .4)); }
+  75% { opacity: .9; }
+  100% { opacity: 0; transform: translate3d(var(--drift), 105dvh, 0) rotate(var(--spin)) scale(.85); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay { display: none; }
+}

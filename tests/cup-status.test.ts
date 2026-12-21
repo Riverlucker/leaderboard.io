@@ -98,7 +98,7 @@ describe("Ryder-Cup-Matchabschluss",()=>{
     }
     const result = computeRyderCupStatus(match, round, competition, "diamonds", "hearts")
     expect(result).toMatchObject({isFinished: true, isTeamMatchplay: false, holesPlayed: 18, lead: 10})
-    expect(result.team2Players.map(player => player.id)).toEqual(["b", "back"])
+    expect(result.team2Players.map((player: {id: string}) => player.id)).toEqual(["b", "back"])
     expect(calculateRyderCupPoints(competition)).toMatchObject({diamondPoints: 1, heartsPoints: 0})
   })
 })

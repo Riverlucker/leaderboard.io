@@ -96,7 +96,7 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
       course: "T-Golf Calviá",
       format: "18L Einzel-Matchplay (6 Pkt) · Siegerehrung",
       shuttle: "09:30 – 21:00",
-      teeTimes: "11:00 – 11:30",
+      teeTimes: "11:00 · 11:10 · 11:20",
       estEnd: "~15:30",
       isPractice: false,
       evening: "17:00 Uhr · Calvia Clubhouse",
@@ -393,12 +393,12 @@ export function RyderCupAgendaTab({ competition }: { competition: any }) {
             <div className="space-y-2.5">
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
                 <div className="flex items-center justify-between text-xs font-bold text-slate-500 mb-1">
-                  <span className="font-mono text-emerald-700">11:00 - 11:30</span>
+                  <span className="font-mono text-emerald-700">11:00 · 11:10 · 11:20</span>
                   <span className="bg-emerald-100 text-emerald-800 text-[10px] px-1.5 py-0.5 rounded font-black font-mono">18 Loch</span>
                 </div>
                 <div className="font-black text-slate-900 text-xs">Einzel-Matchplay</div>
                 <div className="text-[11px] text-slate-600 mt-0.5">
-                  Sechs Einzel-Matchplays mit 75 % Vorgabe nach Handicap-Reihenfolge.
+                  Sechs Einzel-Matchplays mit 75 % Vorgabe. Je zwei Matches starten um 11:00, 11:10 und 11:20 Uhr.
                 </div>
               </div>
 
@@ -508,7 +508,7 @@ export function RyderCupRulesTab() {
             <div className="pt-2 border-t border-slate-150">
               <div className="font-black text-slate-900 text-sm">C) Einzel-Matchplay (Finale)</div>
               <p className="mt-0.5">
-                18 Loch Einzel-Matchplay. <span className="text-slate-900 font-bold">75% (3/4) Vorgabe</span> der Handicap-Differenz zwischen den beiden Kontrahenten. Gespielt wird strikt nach Handicap (höchstes HCP zuerst, niedrigstes HCP im Top-Match).
+                18 Loch Einzel-Matchplay mit <span className="text-slate-900 font-bold">75 % Vorgabe</span> der Handicap-Differenz. Enzo spielt Loch 1–9 gegen Lennox Wulf und Loch 10–18 gegen Oliver Wulf. Die Vorgabe wird für jede Hälfte über neun Löcher berechnet. Beide Hälften ergeben zusammen ein Matchergebnis.
               </p>
             </div>
           </div>

@@ -105,7 +105,7 @@ describe("Öffentliche Score-Action",()=>{
     const player = {...await mock.db.participant.findUniqueOrThrow(), teamId: "team"}
     const partner = {...player, id: "partner"}
     mock.db.round.findUniqueOrThrow.mockResolvedValue({...round, matches: [{
-      holeRange: "1-2", matchPlayers: [{participant: player}, {participant: partner}],
+      type: "CHAPMAN", holeRange: "1-2", matchPlayers: [{participant: player}, {participant: partner}],
     }]})
     mock.db.participant.findUniqueOrThrow.mockImplementation(async ({where}: {where: {id: string}}) => where.id === partner.id ? partner : player)
     mock.db.match.findMany.mockResolvedValue([{holeRange:"1-2", matchPlayers:[{participantId:"own"},{participantId:"player"},{participantId:"partner"}]}])

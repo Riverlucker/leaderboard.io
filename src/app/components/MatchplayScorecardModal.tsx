@@ -11,6 +11,8 @@ import {
   getSharedBallScorer,
   getSharedBallScorecard,
   usesSharedBall,
+  readSinglesSegments,
+  getSinglesSegmentStrokes,
   getMatchHoleStrokesMap,
   getCompactName,
   parseHoleRange,
@@ -50,6 +52,7 @@ export function MatchplayScorecardModal({
 
   const isFoursomes = match.type === "FOURSOMES"
   const sharedBall = usesSharedBall(match.type)
+  const segments = readSinglesSegments(match)
   const isTeamMatchplay = isFoursomes || match.type === 'TEAM_MATCHPLAY' || match.type === 'CHAPMAN' || (match.matchPlayers && match.matchPlayers.length === 4)
   const pIds = match.matchPlayers.map((mp: any) => mp.participantId)
   const players = pIds.map((id: string) => competition.participants.find((x: any) => x.id === id)).filter(Boolean)
@@ -165,8 +168,26 @@ export function MatchplayScorecardModal({
     : Array.from({ length: 18 }, (_, i) => i + 1)
 
   const matchHoles = parseHoleRange(match.holeRange, roundHoles)
+  const segmentOpponents = segments.map(segment => {
+    const player = players.find((p: {id: string}) => p.id === segment.players[1])
+    const holes = parseHoleRange(segment.holeRange, roundHoles)
+    const holeIds = new Set(round.course.holes.filter((hole: {id: string; number: number}) => holes.includes(hole.number))
+      .map((hole: {id: string}) => hole.id))
+    const scores = player?.scores?.filter((score: {holeId: string; roundId: string}) => score.roundId === round.id && holeIds.has(score.holeId)) ?? []
+    return {player, holes, scores, segment}
+  })
 
-  if (isTeamMatchplay && (players.length === 4 || (isFoursomes && team1Players.length && team2Players.length))) {
+  if (segmentOpponents.length) {
+    p1 = players.find((p: {id: string}) => p.id === segments[0].players[0]) ?? p1
+    p2 = {...segmentOpponents[0].player, scores: segmentOpponents.flatMap(opponent => opponent.scores)}
+    p3 = undefined
+    p4 = undefined
+    const strokeMap = (id: string) => Object.fromEntries(
+      Object.entries(getSinglesSegmentStrokes(segments, id, round)).map(([hole, value]) => [hole, value.strokes]),
+    )
+    strokesMap1 = strokeMap(p1.id)
+    strokesMap2 = Object.assign({}, ...segments.map(segment => strokeMap(segment.players[1])))
+  } else if (isTeamMatchplay && (players.length === 4 || (isFoursomes && team1Players.length && team2Players.length))) {
     const scorecardForSide = (side: typeof team1Players) => {
       const scorer = getSharedBallScorer<{id: string; scores?: {roundId: string; holeId: string}[]}>(side)
       return scorer && { ...scorer, scores: getSharedBallScorecard(scorer, side, round.id) }
@@ -259,6 +280,7 @@ export function MatchplayScorecardModal({
 
   const renderMatchplayHoleTable = (holeNums: number[]) => {
     if (holeNums.length === 0) return null
+    const opponent = segmentOpponents.find(entry => entry.holes.includes(holeNums[0]))
 
     const sumPar = holeNums.reduce((sum, num) => {
       const hole = round.course.holes.find((h: any) => h.number === num)
@@ -547,7 +569,7 @@ export function MatchplayScorecardModal({
             </tr>
           </thead>
           <tbody className="bg-white text-slate-800">
-            {renderPlayerRow(p1, name1, p1Allowance, strokesMap1, 1)}
+            {renderPlayerRow(p1, name1, opponent?.segment.allowances[0] ?? p1Allowance, strokesMap1, 1)}
 
             {isTeamMatchplay && p2 && renderPlayerRow(p2, name2, p2Allowance, strokesMap2, 2)}
 
@@ -580,7 +602,9 @@ export function MatchplayScorecardModal({
                 {p4 && renderPlayerRow(p4, name4, p4Allowance, strokesMap4, 4)}
               </>
             ) : (
-              p2 && renderPlayerRow(p2, name2, p2Allowance, strokesMap2, 2)
+              opponent?.player
+                ? renderPlayerRow(opponent.player, opponent.player.user?.name || opponent.player.dummyName, opponent.segment.allowances[1], strokesMap2, 2)
+                : p2 && renderPlayerRow(p2, name2, p2Allowance, strokesMap2, 2)
             )}
           </tbody>
         </table>
@@ -639,7 +663,7 @@ export function MatchplayScorecardModal({
               <div>
                 <span className="font-bold text-slate-600 block">Allowance</span>
                 <span className="text-sm font-black text-slate-900">
-                  {isTeamMatchplay
+                  {segments.length ? "Je 9 Loch" : isTeamMatchplay
                     ? `${getInitials(name1)}:${p1Allowance}, ${p2 ? `${getInitials(name2)}:${p2Allowance}` : ""}, ${p3 ? `${getInitials(name3)}:${p3Allowance}` : ""}, ${p4 ? `${getInitials(name4)}:${p4Allowance}` : ""}`
                     : `${allowance} strokes`
                   }

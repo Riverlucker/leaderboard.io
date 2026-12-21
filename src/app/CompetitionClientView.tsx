@@ -117,6 +117,7 @@ const getTeamRowStyle = (team: any, teams: any[] = []) => {
 
 
 import { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName, getSharedBallScorer, getSharedBallScorecard, usesSharedBall, getStoredMatchPlayerAllowance } from "@/lib/matchplay"
+import { getSinglesSegmentStrokes, readSinglesSegments } from "@/lib/matchplay"
 export { getPlayingHandicap, getPlayerTeeForRound, parseAllowancePercentage, getMatchAllowance, getPlayerCalculatedAllowance, getMatchHandicapStrokesOnHole, parseHoleRange, parseHoleRangeString, getHoleRangeString, getMatchHoleStrokesMap, getCompactName } from "@/lib/matchplay"
 
 interface CompetitionClientViewProps {
@@ -640,6 +641,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
   )
   type ScoringParticipant = ProfileParticipant & {id: string; teamId?: string | null; scores?: {roundId: string; holeId: string}[]}
   const normalScoringPlayers = competition.participants.filter((p: ScoringParticipant) => selectedPlayerIds.includes(p.id))
+  const singlesSegments = readSinglesSegments(scoringMatch)
   const selectedScoringPlayers = usesSharedBall(scoringMatch?.type)
     ? competition.teams.flatMap((team: {id: string}) => {
         const side: ScoringParticipant[] = competition.participants.filter((p: ScoringParticipant) => p.teamId === team.id
@@ -651,7 +653,12 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
         const scores = getSharedBallScorecard(scorer, side, selectedScoringRound.id)
         return [{ ...scorer, dummyName: name, user: { ...scorer.user, name }, scores, sharedScorePlayerIds: side.map(player => player.id) }]
       })
-    : normalScoringPlayers
+    : singlesSegments.length
+      ? [...new Set(singlesSegments.flatMap(segment => segment.players))].flatMap(id => {
+          const player = competition.participants.find((p: ScoringParticipant) => p.id === id)
+          return player ? [{...player, singlesSegmentStrokes: getSinglesSegmentStrokes(singlesSegments, id, selectedScoringRound)}] : []
+        })
+      : normalScoringPlayers
   const roundHoles = selectedScoringRound?.holesPlayed && selectedScoringRound.holesPlayed.length > 0
     ? [...selectedScoringRound.holesPlayed].sort((a: number, b: number) => a - b)
     : Array.from({ length: 18 }, (_, i) => i + 1)
@@ -951,7 +958,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
 // --- RELOCATED END ---
 
   const computeMatchplayStatus = (match: any, round: any) => {
-    if (isRyderCup && (match.type === "CHAPMAN" || match.type === "FOURSOMES")) {
+    if (isRyderCup && (usesSharedBall(match.type) || readSinglesSegments(match).length)) {
       const diamond = competition.teams.find((team: { name: string }) => team.name === "Team Diamond")
       const hearts = competition.teams.find((team: { name: string }) => team.name === "Team Hearts")
       if (diamond && hearts) {

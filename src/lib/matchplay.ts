@@ -72,6 +72,37 @@ export function getMatchAllowance(match: MatchInfo, hcpA: number, hcpB: number) 
 
 type MatchPlayerAllowance = { handicapAllowance?: number | null; halfStrokeAllowance?: boolean }
 
+export interface SinglesSegment {
+  holeRange: string
+  players: [string, string]
+  allowances: [number, number]
+}
+
+export function readSinglesSegments(match: {type?: string; singlesSegments?: unknown} | null | undefined): SinglesSegment[] {
+  if (match?.type !== "SINGLES" || !Array.isArray(match.singlesSegments)) return []
+  return match.singlesSegments.filter((value): value is SinglesSegment => {
+    if (!value || typeof value !== "object") return false
+    const segment = value as Partial<SinglesSegment>
+    return typeof segment.holeRange === "string" && Array.isArray(segment.players) && segment.players.length === 2
+      && segment.players.every(id => typeof id === "string") && Array.isArray(segment.allowances)
+      && segment.allowances.length === 2 && segment.allowances.every(strokes => Number.isInteger(strokes) && strokes >= 0)
+  })
+}
+
+export function getSinglesSegmentStrokes(segments: SinglesSegment[], playerId: string, round: RoundInfo) {
+  const allowances: Record<number, {allowance: number; strokes: number}> = {}
+  for (const segment of segments) {
+    const player = segment.players.indexOf(playerId)
+    if (player === -1) continue
+    const allowance = segment.allowances[player]
+    const holes = parseHoleRange(segment.holeRange, round.holesPlayed ?? [])
+    for (const [hole, strokes] of Object.entries(getMatchHoleStrokesMap(holes, round, allowance))) {
+      allowances[Number(hole)] = { allowance, strokes }
+    }
+  }
+  return allowances
+}
+
 export function getSharedBallScorer<T extends { id: string }>(players: readonly T[]): T | undefined {
   return [...players].sort((a, b) => a.id.localeCompare(b.id))[0]
 }

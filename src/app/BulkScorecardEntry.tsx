@@ -444,7 +444,7 @@ export function BulkScorecardEntry({
                     <div className="truncate max-w-[145px] text-sm font-black">{playerName}</div>
                     {p.l7Settings?.some((s: {roundId:string;enabled:boolean}) => s.roundId===round.id && s.enabled) && <L7OpenButton playerId={p.id} holeId={course.holes.find((h:{number:number})=>h.number===(l7Holes[p.id]??activeHoles[0]))?.id} onSelect={()=>setL7Holes(prev=>({...prev,[p.id]:prev[p.id]??activeHoles[0]}))}/>}
                     <div className={`text-[10px] font-mono mt-0.5 font-normal ${teamConfig ? teamConfig.textLight : 'text-slate-500'}`}>
-                      HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"} ({displayHandicap})
+                      HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"}{p.singlesSegmentStrokes ? "" : ` (${displayHandicap})`}
                     </div>
                   </td>
                   <td className={`px-4 py-2 text-center border-r border-slate-200 text-xs font-mono font-bold border-b border-slate-100/60 ${teamConfig ? `${teamConfig.bg} ${teamConfig.textLight}` : 'bg-white/20 text-cyan-605'}`}>
@@ -454,7 +454,8 @@ export function BulkScorecardEntry({
                     const hole = course.holes.find((h: any) => h.number === holeNum)
                     const adjusted = getRoundHoleInfo(round, holeNum)
                     const holeStrokeIndex = adjusted ? adjusted.strokeIndex : (hole?.strokeIndex || 1)
-                    const hcpStrokes = teamStrokes ? teamStrokes[holeNum] ?? 0 : getHandicapStrokesOnHole(displayHandicap, holeStrokeIndex)
+                    const hcpStrokes = p.singlesSegmentStrokes ? p.singlesSegmentStrokes[holeNum]?.strokes ?? 0
+                      : teamStrokes ? teamStrokes[holeNum] ?? 0 : getHandicapStrokesOnHole(displayHandicap, holeStrokeIndex)
                     const shotsMarkup = hcpStrokes > 0 ? "|".repeat(Math.min(2, Math.floor(hcpStrokes))) + (hcpStrokes % 1 ? "½" : "") : ""
                     return (
                       <td key={`shots-${p.id}-${holeNum}`} className={`p-1 text-center border-r border-slate-200/80 border-b border-slate-100/60 text-xs font-mono font-black ${teamConfig ? `${teamConfig.bg} ${teamConfig.textLight}` : 'bg-white/10 text-cyan-650'}`}>
@@ -470,6 +471,9 @@ export function BulkScorecardEntry({
                     Strokes
                   </td>
                   {activeHoles.map((holeNum: number) => {
+                    if (p.singlesSegmentStrokes && !p.singlesSegmentStrokes[holeNum]) {
+                      return <td key={holeNum} className="p-1 border-r border-slate-200/80 text-center text-slate-400" aria-label="Spieler nicht eingeteilt">–</td>
+                    }
                     const hole = course.holes.find((h: any) => h.number === holeNum)
                     const cellKey = `${p.id}-${hole.id}`
                     const isSaving = savingCells[cellKey]

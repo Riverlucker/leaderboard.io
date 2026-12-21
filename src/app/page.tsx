@@ -53,6 +53,7 @@ export default async function Home({ searchParams }: HomeProps) {
               }
             },
             matches: {
+              orderBy: [{ scheduledDate: "asc" }, { id: "asc" }],
               include: {
                 matchPlayers: {
                   orderBy: { id: 'asc' }

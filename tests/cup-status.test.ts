@@ -78,4 +78,27 @@ describe("Ryder-Cup-Matchabschluss",()=>{
     expect(result.team1Players).toHaveLength(1)
     expect(result.team2Players).toHaveLength(2)
   })
+  it("wertet beim Gegnerwechsel nur den für das Loch eingeteilten Gegner", () => {
+    const {players} = fixture(Array(18).fill(5), Array(18).fill(4))
+    players[1].scores = players[1].scores.map(score => ({...score, grossStrokes: 5}))
+    const back = {...players[1], id: "back", scores: Array(18).fill(0).map((_, i) => ({
+      roundId: round.id, holeId: holes[i].id, grossStrokes: i < 9 ? 3 : 6,
+    }))}
+    const match = {
+      id: "split", type: "SINGLES", holeRange: "1-18", weight: 1, playUntilEnd: true,
+      matchPlayers: [{participantId: "a"}, {participantId: "back"}, {participantId: "b"}],
+      singlesSegments: [
+        {holeRange: "1-9", players: ["a", "b"], allowances: [1, 0]},
+        {holeRange: "10-18", players: ["a", "back"], allowances: [0, 0]},
+      ],
+    }
+    const competition = {
+      participants: [...players, back], teams: [{id: "diamonds", name: "Diamond"}, {id: "hearts", name: "Hearts"}],
+      rounds: [{...round, matches: [match]}],
+    }
+    const result = computeRyderCupStatus(match, round, competition, "diamonds", "hearts")
+    expect(result).toMatchObject({isFinished: true, isTeamMatchplay: false, holesPlayed: 18, lead: 10})
+    expect(result.team2Players.map(player => player.id)).toEqual(["b", "back"])
+    expect(calculateRyderCupPoints(competition)).toMatchObject({diamondPoints: 1, heartsPoints: 0})
+  })
 })

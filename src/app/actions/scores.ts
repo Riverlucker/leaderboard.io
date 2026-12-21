@@ -8,7 +8,7 @@ import { atomic } from "@/lib/transaction"
 import { requireUser, requireAdmin, assertScoreAccess, assertRoundCompetition, assertParticipantCompetition, assertTeeCourse } from "@/lib/access"
 import { assertScoreValue, assertPlayingHandicap } from "@/lib/access-policy"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, calculateStablefordPoints, getRoundHoleInfo } from "@/lib/scoring"
-import { getSharedBallScorer, parseHoleRange } from "@/lib/matchplay"
+import { getSharedBallScorer, parseHoleRange, readSinglesSegments, usesSharedBall } from "@/lib/matchplay"
 
 interface BatchScoreInput {
   participantId: string
@@ -45,8 +45,8 @@ export async function saveBatchScores(
         tee: true,
         course: {include: {tees: true, holes: true}},
         matches: {
-          where: {type: {in: ["FOURSOMES", "CHAPMAN"]}},
-          select: {holeRange: true, matchPlayers: {select: {participant: {select: {id: true, teamId: true}}}}},
+          where: {type: {in: ["FOURSOMES", "CHAPMAN", "SINGLES"]}},
+          select: {type: true, holeRange: true, singlesSegments: true, matchPlayers: {select: {participant: {select: {id: true, teamId: true}}}}},
         },
       },
     })
@@ -66,10 +66,15 @@ export async function saveBatchScores(
       if (!hole || hole.courseId !== round.courseId) throw new Error("Loch gehört nicht zum Golfplatz der Runde.")
       await assertScoreAccess(actor, requested.id, round.id, compId, hole.number, db, permissions)
       let participant = requested
-      const sharedBallMatch = round.matches?.find(match => parseHoleRange(match.holeRange, round.holesPlayed).includes(hole.number)
+      const scoreMatch = round.matches?.find(match => parseHoleRange(match.holeRange, round.holesPlayed).includes(hole.number)
         && match.matchPlayers.some(entry => entry.participant.id === requested.id))
-      if (sharedBallMatch && requested.teamId) {
-        const side = sharedBallMatch.matchPlayers.map(entry => entry.participant).filter(player => player.teamId === requested.teamId)
+      const singlesSegments = readSinglesSegments(scoreMatch)
+      if (singlesSegments.length && !singlesSegments.some(segment => segment.players.includes(requested.id)
+        && parseHoleRange(segment.holeRange, round.holesPlayed).includes(hole.number))) {
+        throw new Error("Dieser Spieler ist für dieses Loch in der Einzelpartie nicht eingeteilt.")
+      }
+      if (scoreMatch && usesSharedBall(scoreMatch.type) && requested.teamId) {
+        const side = scoreMatch.matchPlayers.map(entry => entry.participant).filter(player => player.teamId === requested.teamId)
         if (side.length > 1) {
           // A legacy score may have been entered under either player before the shared scorecard.
           const existing = await db.score.findFirst({

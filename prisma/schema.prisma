@@ -180,6 +180,7 @@ model Match {
   weight        Float?
   officialResult Json?
   pendingOpponentName String?
+  singlesSegments Json?
 
   matchPlayers  MatchPlayer[]
 }

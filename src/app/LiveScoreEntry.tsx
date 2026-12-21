@@ -644,8 +644,9 @@ export function LiveScoreEntry({
           const isCurrent = idx === currentHoleIndex
 
           // Count entered scores for this hole
-          const enteredCount = selectedParticipants.filter(p => holeScores[p.id] && holeScores[p.id] !== "").length
-          const isFullyEntered = enteredCount === selectedParticipants.length && enteredCount > 0
+          const holePlayers = selectedParticipants.filter(p => !p.singlesSegmentStrokes || p.singlesSegmentStrokes[hNum])
+          const enteredCount = holePlayers.filter(p => holeScores[p.id] && holeScores[p.id] !== "").length
+          const isFullyEntered = enteredCount === holePlayers.length && enteredCount > 0
           const isPartiallyEntered = enteredCount > 0 && !isFullyEntered
 
           return (
@@ -665,7 +666,7 @@ export function LiveScoreEntry({
                       ? "bg-amber-50 text-amber-850 border-amber-300 hover:bg-amber-100"
                       : "bg-white/70 text-slate-600 border-slate-200 hover:bg-white"
               }`}
-              title={`Loch ${hNum} (Par ${holeObj?.par || 4}) - ${isFullyEntered ? 'Vollständig erfasst' : isPartiallyEntered ? `${enteredCount}/${selectedParticipants.length} erfasst` : 'Noch keine Scores'}`}
+              title={`Loch ${hNum} (Par ${holeObj?.par || 4}) - ${isFullyEntered ? 'Vollständig erfasst' : isPartiallyEntered ? `${enteredCount}/${holePlayers.length} erfasst` : 'Noch keine Scores'}`}
             >
               <span className="leading-none">{hNum}</span>
               <span className="mt-0.5 flex items-center gap-1">
@@ -676,7 +677,7 @@ export function LiveScoreEntry({
               ) : (
                 <span className="text-[7px] text-slate-400 font-sans mt-0.5 leading-none">P{holeObj?.par || 4}</span>
               )}
-              <L7HoleStatus round={round} players={selectedParticipants} hole={holeObj} scoreValues={holeScores}/>
+              <L7HoleStatus round={round} players={holePlayers} hole={holeObj} scoreValues={holeScores}/>
               </span>
             </button>
           )
@@ -686,6 +687,8 @@ export function LiveScoreEntry({
       {/* Players Scoring Rows - Isolated state per hole */}
       <div className="space-y-4">
         {selectedParticipants.map((p, pIdx) => {
+          const segment = p.singlesSegmentStrokes?.[currentHole.number]
+          if (p.singlesSegmentStrokes && !segment) return null
           const playerName = p.userId ? (p.user?.name || p.user?.email) : p.dummyName
           const activeVal = currentHoleScoresMap[p.id] || ""
           
@@ -717,11 +720,11 @@ export function LiveScoreEntry({
             }
           }
 
-          const displayHandicap = matchplayAllowance !== null ? matchplayAllowance : courseHandicap
+          const displayHandicap = segment?.allowance ?? matchplayAllowance ?? courseHandicap
           const usesTeamAllowance = playerMatch?.type === "CHAPMAN" || playerMatch?.type === "FOURSOMES"
-          const strokesOnCurrentHole = usesTeamAllowance
+          const strokesOnCurrentHole = segment?.strokes ?? (usesTeamAllowance
             ? getMatchHoleStrokesMap(parseHoleRange(playerMatch.holeRange, round.holesPlayed), round, displayHandicap)[currentHole.number] ?? 0
-            : getHandicapStrokesOnHole(displayHandicap, strokeIndex)
+            : getHandicapStrokesOnHole(displayHandicap, strokeIndex))
 
           const teamIdx = competition?.teams?.findIndex((t: any) => t.id === p.teamId) ?? -1
           const teamConfig = (isTeamComp && p.team) ? getTeamColorConfig(p.team.color, teamIdx === -1 ? pIdx : teamIdx) : null

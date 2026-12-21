@@ -11,6 +11,8 @@ import {
   getSharedBallScorer,
   getSharedBallScorecard,
   usesSharedBall,
+  readSinglesSegments,
+  getSinglesSegmentStrokes,
   getMatchAllowance, 
   getMatchHoleStrokesMap, 
   parseHoleRange, 
@@ -224,6 +226,11 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
 
     const p1 = players.find((p: any) => p.teamId === diamondTeamId) || players[0]
     const p2 = players.find((p: any) => p.teamId === heartsTeamId) || players[1]
+    const segments = readSinglesSegments(match)
+    type Opponent = typeof p2 & {id: string}
+    const opponents: Opponent[] = segments.length
+      ? segments.map(segment => players.find((p: {id: string}) => p.id === segment.players[1])).filter(Boolean)
+      : [p2]
 
     const hcp1 = getPlayingHandicap(p1, round)
     const hcp2 = getPlayingHandicap(p2, round)
@@ -242,6 +249,8 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
 
     const strokesMapD = getMatchHoleStrokesMap(matchHoles, round, allowD)
     const strokesMapH = getMatchHoleStrokesMap(matchHoles, round, allowH)
+    const segmentStrokesD = getSinglesSegmentStrokes(segments, p1.id, round)
+    const segmentStrokesH = new Map(opponents.map(p => [p.id, getSinglesSegmentStrokes(segments, p.id, round)]))
 
     const getMatchHoleStrokes = (score: any) => {
       if (!score) return null
@@ -265,7 +274,8 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       if (!hole) continue
 
       const sD = p1.scores?.find((s: any) => s.roundId === round.id && (s.holeId === hole.id || s.hole?.number === holeNum))
-      const sH = p2.scores?.find((s: any) => s.roundId === round.id && (s.holeId === hole.id || s.hole?.number === holeNum))
+      const opponent = segments.length ? opponents.find(p => segmentStrokesH.get(p.id)?.[holeNum]) : p2
+      const sH = opponent?.scores?.find((s: any) => s.roundId === round.id && (s.holeId === hole.id || s.hole?.number === holeNum))
 
       const grossD = getMatchHoleStrokes(sD)
       const grossH = getMatchHoleStrokes(sH)
@@ -274,8 +284,10 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
 
       holesPlayedCount++
 
-      const netD = grossD === 99 ? 99 : grossD - (strokesMapD[holeNum] || 0)
-      const netH = grossH === 99 ? 99 : grossH - (strokesMapH[holeNum] || 0)
+      const strokesD = segments.length ? segmentStrokesD[holeNum]?.strokes : strokesMapD[holeNum]
+      const strokesH = segments.length ? segmentStrokesH.get(opponent?.id)?.[holeNum]?.strokes : strokesMapH[holeNum]
+      const netD = grossD === 99 ? 99 : grossD - (strokesD ?? 0)
+      const netH = grossH === 99 ? 99 : grossH - (strokesH ?? 0)
 
       if (netD < netH) dUp++
       else if (netH < netD) hUp++
@@ -313,9 +325,9 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
       isFinished,
       isTeamMatchplay: false,
       team1Players: [p1],
-      team2Players: [p2],
-      team1Allowance: [allowD],
-      team2Allowance: [allowH],
+      team2Players: opponents,
+      team1Allowance: [segments.length ? segments.reduce((sum, segment) => sum + segment.allowances[0], 0) : allowD],
+      team2Allowance: segments.length ? segments.map(segment => segment.allowances[1]) : [allowH],
       decidedInfo
     }
   }
@@ -537,7 +549,10 @@ export function getMatchTeeTime(match: any, round: any, mIdx: number): string {
     return nmTimes[mIdx] || "14:10"
   }
   if (rName.includes("final") || cName.includes("calvia") || cName.includes("calviá")) {
-    const finalTimes = ["11:00", "11:10", "11:20", "11:30", "11:40", "11:50", "12:00"]
+    if (match?.scheduledDate) {
+      return new Date(match.scheduledDate).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" })
+    }
+    const finalTimes = ["11:00", "11:00", "11:10", "11:10", "11:20", "11:20"]
     return finalTimes[mIdx] || "11:00"
   }
   if (rName.includes("vm") || rName.includes("vormittag") || rName.includes("best ball")) {
@@ -607,7 +622,7 @@ export function RyderCupMainStandings({
       {displayedRounds.map((round: any) => {
         const teeTimeOrder = (match: { scheduledDate?: string | Date | null }) =>
           match.scheduledDate ? new Date(match.scheduledDate).getTime() : Infinity
-        const matches = [...(round.matches || [])].sort((a, b) => teeTimeOrder(a) - teeTimeOrder(b))
+        const matches = [...(round.matches || [])].sort((a, b) => teeTimeOrder(a) - teeTimeOrder(b) || a.id.localeCompare(b.id))
         if (matches.length === 0) return null
 
         let rDiamondPts = 0
@@ -675,7 +690,8 @@ export function RyderCupMainStandings({
                 const isFinished = status.isFinished
                 const playersPerSide = status.isTeamMatchplay ? 2 : 1
                 const soloFoursomes = match.type === "FOURSOMES" && status.team1Players.length + status.team2Players.length === 3
-                const isPairingPending = !soloFoursomes && (status.team1Players.length !== playersPerSide || status.team2Players.length !== playersPerSide)
+                const segments = readSinglesSegments(match)
+                const isPairingPending = !soloFoursomes && !segments.length && (status.team1Players.length !== playersPerSide || status.team2Players.length !== playersPerSide)
                 const lead = status.lead
                 const holesPlayed = status.holesPlayed
 
@@ -689,7 +705,7 @@ export function RyderCupMainStandings({
                 const canShowAssignedPlayers = !isPairingPending || Boolean(pendingOpponent)
                 const namesForSide = (players: { userId?: string; user?: { name?: string }; dummyName?: string }[]) => {
                   if (isPairingPending && !pendingOpponent) return Array<string>(playersPerSide).fill("Spieler (TBD)")
-                  if (pendingOpponent && !players.length) return [isWulfSlot ? "Lennox/Oliver Wulff" : pendingOpponent + " (offen)"]
+                  if (pendingOpponent && !players.length) return [isWulfSlot ? "Lennox/Oliver Wulf" : pendingOpponent + " (offen)"]
                   return players.map(p => p.user?.name || p.dummyName || "Spieler")
                 }
                 const t1Names = namesForSide(status.team1Players)
@@ -833,6 +849,7 @@ export function RyderCupMainStandings({
                               title={canShowAssignedPlayers && p ? `Profil von ${name} anzeigen` : undefined}
                             >
                               <span className={isWulfSlot && !p ? "min-w-0 wrap-break-word" : "min-w-0 truncate"}>{name}</span>
+                              {segments[i] && <span className="shrink-0 text-[9px] font-semibold">Loch {segments[i].holeRange}</span>}
                               <PlayerStars stars={p?.stars} enabled={competition.hasBadges && canShowAssignedPlayers} onColor={heartsLead} />
                             </div>
                           )

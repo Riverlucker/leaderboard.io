@@ -283,15 +283,13 @@ export function BulkScorecardEntry({
     if (cleanVal !== "") {
       const isTwoDigitOrBig = cleanVal.length >= 2 || (cleanVal !== '1' && cleanVal !== '2' && cleanVal !== '-' && cleanVal !== '/')
       if (isTwoDigitOrBig) {
-        const currentHoleIndex = activeHoles.indexOf(holeNum)
-        if (currentHoleIndex !== -1 && currentHoleIndex < activeHoles.length - 1) {
-          const nextHoleNum = activeHoles[currentHoleIndex + 1]
-          const nextInput = document.getElementById(`input-${pIndex}-${nextHoleNum}`)
-          nextInput?.focus()
-          if (nextInput instanceof HTMLInputElement) nextInput.select()
-        } else if (pIndex < selectedParticipants.length - 1) {
-          const nextPlayerFirstHoleNum = activeHoles[0]
-          const nextInput = document.getElementById(`input-${pIndex + 1}-${nextPlayerFirstHoleNum}`)
+        const upcoming = activeHoles.slice(activeHoles.indexOf(holeNum) + 1)
+        const nextHole = upcoming.find(h => !selectedParticipants[pIndex].singlesSegmentStrokes || selectedParticipants[pIndex].singlesSegmentStrokes[h])
+        const nextPlayer = selectedParticipants[pIndex + 1]
+        const nextPlayerHole = nextPlayer && activeHoles.find(h => !nextPlayer.singlesSegmentStrokes || nextPlayer.singlesSegmentStrokes[h])
+        const nextId = nextHole ? `input-${pIndex}-${nextHole}` : nextPlayerHole ? `input-${pIndex + 1}-${nextPlayerHole}` : null
+        if (nextId) {
+          const nextInput = document.getElementById(nextId)
           nextInput?.focus()
           if (nextInput instanceof HTMLInputElement) nextInput.select()
         }

@@ -682,15 +682,16 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
       : roundHoles
 
     if (newMode === 'LIVE') {
-      const firstIncompleteIdx = findFirstIncompleteHoleIndex(scoringRound, scoringPlayers, activeHoles)
+      const firstIncompleteIdx = findFirstIncompleteHoleIndex(scoringRound, scoringPlayers, activeHoles, match)
       setLiveHoleIndex(firstIncompleteIdx)
       setEntryMode('LIVE')
       setSetupConfirmed(true)
     } else {
       let focusId = ""
-      outerLoop: for (let pIdx = 0; pIdx < scoringPlayers.length; pIdx++) {
-        const p = scoringPlayers[pIdx]
+      outerLoop: for (let pIdx = 0; pIdx < selectedScoringPlayers.length; pIdx++) {
+        const p = selectedScoringPlayers[pIdx]
         for (const holeNum of activeHoles) {
+          if (p.singlesSegmentStrokes && !p.singlesSegmentStrokes[holeNum]) continue
           const hole = scoringRound.course.holes.find((h: any) => h.number === holeNum)
           if (hole) {
             const score = p.scores.find((s: any) => s.roundId === scoringRound.id && s.holeId === hole.id)
@@ -822,7 +823,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
         if (savedHoleIdx !== null) {
           holeIndex = parseInt(savedHoleIdx)
         } else {
-          holeIndex = findFirstIncompleteHoleIndex(r, pl, activeHoles)
+          holeIndex = findFirstIncompleteHoleIndex(r, pl, activeHoles, match)
         }
         setLiveHoleIndex(holeIndex)
         setSetupConfirmed(true)
@@ -1323,7 +1324,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
   }
 
   // Helper: Find the first hole index where any player's score is missing
-  const findFirstIncompleteHoleIndex = (scoringRound: any, scoringPlayers: any[], activeHolesOverride?: number[]) => {
+  const findFirstIncompleteHoleIndex = (scoringRound: any, scoringPlayers: any[], activeHolesOverride?: number[], match?: {type?: string; singlesSegments?: unknown}) => {
     if (!scoringRound || !scoringPlayers || scoringPlayers.length === 0) return 0
     const activeHoles = activeHolesOverride && activeHolesOverride.length > 0
       ? activeHolesOverride
@@ -1331,11 +1332,14 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
           ? [...scoringRound.holesPlayed].sort((a: number, b: number) => a - b)
           : Array.from({ length: 18 }, (_, i) => i + 1))
 
+    const segments = readSinglesSegments(match)
     for (let i = 0; i < activeHoles.length; i++) {
       const holeNum = activeHoles[i]
       const hole = scoringRound.course.holes.find((h: any) => h.number === holeNum)
       if (hole) {
-        const anyIncomplete = scoringPlayers.some((p: any) => {
+        const segment = segments.find(part => parseHoleRange(part.holeRange, activeHoles).includes(holeNum))
+        const holePlayers = segment ? competition.participants.filter((p: {id: string}) => segment.players.includes(p.id)) : scoringPlayers
+        const anyIncomplete = holePlayers.some((p: any) => {
           const score = p.scores.find((s: any) => s.roundId === scoringRound.id && s.holeId === hole.id)
           return !score || (score.status === null && score.grossStrokes === null)
         })
@@ -4122,7 +4126,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                           ? parseHoleRange(match.holeRange, roundHoles)
                           : roundHoles
 
-                        const idx = findFirstIncompleteHoleIndex(r, pl, activeHoles)
+                        const idx = findFirstIncompleteHoleIndex(r, pl, activeHoles, match)
                         setLiveHoleIndex(idx)
                         setSetupConfirmed(true)
                         saveSetupToStorage(selectedRoundId, selectedPlayerIds, entryMode, true)

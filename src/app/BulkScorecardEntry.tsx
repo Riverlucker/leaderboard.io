@@ -283,10 +283,10 @@ export function BulkScorecardEntry({
     if (cleanVal !== "") {
       const isTwoDigitOrBig = cleanVal.length >= 2 || (cleanVal !== '1' && cleanVal !== '2' && cleanVal !== '-' && cleanVal !== '/')
       if (isTwoDigitOrBig) {
-        const upcoming = activeHoles.slice(activeHoles.indexOf(holeNum) + 1)
+        const upcoming: number[] = activeHoles.slice(activeHoles.indexOf(holeNum) + 1)
         const nextHole = upcoming.find(h => !selectedParticipants[pIndex].singlesSegmentStrokes || selectedParticipants[pIndex].singlesSegmentStrokes[h])
         const nextPlayer = selectedParticipants[pIndex + 1]
-        const nextPlayerHole = nextPlayer && activeHoles.find(h => !nextPlayer.singlesSegmentStrokes || nextPlayer.singlesSegmentStrokes[h])
+        const nextPlayerHole = nextPlayer && activeHoles.find((h: number) => !nextPlayer.singlesSegmentStrokes || nextPlayer.singlesSegmentStrokes[h])
         const nextId = nextHole ? `input-${pIndex}-${nextHole}` : nextPlayerHole ? `input-${pIndex + 1}-${nextPlayerHole}` : null
         if (nextId) {
           const nextInput = document.getElementById(nextId)

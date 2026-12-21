@@ -101,4 +101,28 @@ describe("Ryder-Cup-Matchabschluss",()=>{
     expect(result.team2Players.map((player: {id: string}) => player.id)).toEqual(["b", "back"])
     expect(calculateRyderCupPoints(competition)).toMatchObject({diamondPoints: 1, heartsPoints: 0})
   })
+  it("führt beide Wulfs im TRRC-MVP zusammen und zählt die gemeinsame Partie einmal", () => {
+    const {players} = fixture([], [])
+    const enzo = {...players[0], scores: Array(18).fill(0).map((_, i) => ({roundId: round.id, holeId: holes[i].id, grossStrokes: 5}))}
+    const lennox = {...players[1], user: {name: "Lennox Wulf"}, scores: enzo.scores.map(score => ({...score, grossStrokes: 4}))}
+    const oliver = {...lennox, id: "c", user: {name: "Oliver Wulf"}}
+    const match = {
+      id: "split", type: "SINGLES", holeRange: "1-18", weight: 1, playUntilEnd: true,
+      matchPlayers: [{participantId: "a"}, {participantId: "b"}, {participantId: "c"}],
+      singlesSegments: [
+        {holeRange: "1-9", players: ["a", "b"], allowances: [0, 0]},
+        {holeRange: "10-18", players: ["a", "c"], allowances: [0, 0]},
+      ],
+    }
+    const result = calculateRyderCupPoints({
+      uniqueSlug: "TRRC26",
+      participants: [enzo, lennox, oliver],
+      teams: [{id: "diamonds", name: "Diamond"}, {id: "hearts", name: "Hearts"}],
+      rounds: [{...round, matches: [match]}],
+    })
+    expect(result.heartsPoints).toBe(1)
+    expect(result.sortedMvp).toHaveLength(2)
+    expect(result.sortedMvp[0]).toMatchObject({partners: [{id: "b"}, {id: "c"}], points: 1, wins: 1, matches: 1})
+    expect(result.sortedDonuts).toHaveLength(3)
+  })
 })

@@ -4,7 +4,7 @@ export { formatCupScore } from "@/lib/cup-scoring"
 
 
 import React from "react"
-import { Sparkles, Calendar, Award } from "lucide-react"
+import { Sparkles, Calendar } from "lucide-react"
 import { 
   getPlayingHandicap, 
   getStoredMatchPlayerAllowance,
@@ -335,6 +335,32 @@ export function computeRyderCupStatus(match: any, round: any, competition: any, 
 
 
 
+type RankedPlayer = ProfileParticipant & {id: string; compHandicap?: number | null; teamId?: string | null}
+
+interface PlayerStanding {
+  participant: RankedPlayer
+  teamId?: string | null
+  points: number
+  matches: number
+  wins: number
+  ties: number
+  losses: number
+  partners?: RankedPlayer[]
+}
+
+function recordPlayerMatch(standing: PlayerStanding, outcome: number, weight: number) {
+  standing.matches++
+  if (outcome > 0) {
+    standing.points += weight
+    standing.wins++
+  } else if (outcome < 0) {
+    standing.losses++
+  } else {
+    standing.points += weight / 2
+    standing.ties++
+  }
+}
+
 export function calculateRyderCupPoints(competition: any) {
   const teams = competition.teams || []
   const diamondTeam = teams.find((t: any) => t.name.toLowerCase().includes("diamond") || t.color === "blue") || teams[0] || { id: "team1", name: "Team Diamond", color: "blue" }
@@ -363,11 +389,10 @@ export function calculateRyderCupPoints(competition: any) {
     })
   })
 
-  // MVP & Donut Stats
-  const mvpStats: Record<string, { participant: any; teamId: string; points: number; matches: number; wins: number; ties: number; losses: number }> = {};
-  
-  (competition.participants || []).forEach((p: any) => {
-    mvpStats[p.id] = {
+  const individualStats: Record<string, PlayerStanding> = {}
+  const participants: RankedPlayer[] = competition.participants ?? []
+  for (const p of participants) {
+    individualStats[p.id] = {
       participant: p,
       teamId: p.teamId,
       points: 0,
@@ -376,54 +401,47 @@ export function calculateRyderCupPoints(competition: any) {
       ties: 0,
       losses: 0
     }
-  })
+  }
+
+  const wulfPlayers = competition.uniqueSlug?.toLowerCase() === "trrc26"
+    ? ["Lennox Wulf", "Oliver Wulf"].flatMap(name => {
+        const entry = Object.values(individualStats).find(item =>
+          item.teamId === heartsTeam.id && (item.participant.user?.name || item.participant.dummyName) === name)
+        return entry ? [entry.participant] : []
+      })
+    : []
+  const wulfIds = new Set(wulfPlayers.map(player => player.id))
+  const wulfStanding: PlayerStanding | null = wulfPlayers.length === 2 ? {
+    participant: wulfPlayers[0], partners: wulfPlayers, teamId: heartsTeam.id,
+    matches: 0, wins: 0, losses: 0, ties: 0, points: 0,
+  } : null
 
   allMatchesList.forEach(({ status, weight }) => {
-    if (!status.isFinished && status.holesPlayed === 0) return
-
+    if (!status.isFinished) return
     const dPlayerIds = status.team1Players.map((p: any) => p.id)
     const hPlayerIds = status.team2Players.map((p: any) => p.id)
-    const isFinished = status.isFinished
-    const lead = status.lead
-
-    dPlayerIds.forEach((id: string) => {
-      if (mvpStats[id] && isFinished) {
-        mvpStats[id].matches++
-        if (lead > 0) {
-          mvpStats[id].points += weight
-          mvpStats[id].wins++
-        } else if (lead < 0) {
-          mvpStats[id].losses++
-        } else {
-          mvpStats[id].points += weight / 2
-          mvpStats[id].ties++
-        }
-      }
-    })
-
-    hPlayerIds.forEach((id: string) => {
-      if (mvpStats[id] && isFinished) {
-        mvpStats[id].matches++
-        if (lead < 0) {
-          mvpStats[id].points += weight
-          mvpStats[id].wins++
-        } else if (lead > 0) {
-          mvpStats[id].losses++
-        } else {
-          mvpStats[id].points += weight / 2
-          mvpStats[id].ties++
-        }
-      }
-    })
+    for (const id of new Set<string>(dPlayerIds)) {
+      if (individualStats[id]) recordPlayerMatch(individualStats[id], status.lead, weight)
+    }
+    for (const id of new Set<string>(hPlayerIds)) {
+      if (individualStats[id]) recordPlayerMatch(individualStats[id], -status.lead, weight)
+    }
+    if (wulfStanding && hPlayerIds.some((id: string) => wulfIds.has(id))) {
+      recordPlayerMatch(wulfStanding, -status.lead, weight)
+    }
   })
 
-  const sortedMvp = Object.values(mvpStats).sort((a, b) => {
+  const standings = Object.values(individualStats)
+  const mvpStandings = wulfStanding
+    ? [...standings.filter(item => !wulfIds.has(item.participant.id)), wulfStanding]
+    : [...standings]
+  const sortedMvp = mvpStandings.sort((a, b) => {
     if (b.points !== a.points) return b.points - a.points
     if (b.wins !== a.wins) return b.wins - a.wins
     return a.matches - b.matches
   })
 
-  const sortedDonuts = Object.values(mvpStats).sort((a, b) => {
+  const sortedDonuts = standings.sort((a, b) => {
     if (a.points !== b.points) return a.points - b.points
     if (b.losses !== a.losses) return b.losses - a.losses
     return b.matches - a.matches
@@ -878,207 +896,6 @@ export function RyderCupMainStandings({
           </div>
         )
       })}
-    </div>
-  )
-}
-
-// 3. MVP STANDINGS (Ranked by most team points)
-export function RyderCupMvpStandings({ 
-  competition,
-  onContextMenuPlayer,
-  onSelectPlayer
-}: { 
-  competition: any
-  onContextMenuPlayer?: (e: React.MouseEvent, participant: any) => void
-  onSelectPlayer?: (participant: any) => void
-}) {
-  const { diamondTeam, sortedMvp } = calculateRyderCupPoints(competition)
-
-  return (
-    <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 sm:p-6">
-      <div className="flex items-center justify-between mb-4 border-b border-slate-200 pb-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-            <Award size={20} className="text-amber-500" />
-            <span>MVP LEADERBOARD · MOST VALUABLE PLAYER</span>
-          </h2>
-          <p className="text-xs text-slate-500">Ein Sieg zählt das volle Matchgewicht, ein geteiltes Match die Hälfte.</p>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead>
-            <tr className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-              <th className="py-3 px-3">Rang</th>
-              <th className="py-3 px-4">Spieler</th>
-              <th className="py-3 px-3">Team</th>
-              <th className="py-3 px-3 text-center">Matches</th>
-              <th className="py-3 px-3 text-center">W - L - T</th>
-              <th className="py-3 px-4 text-right font-black text-slate-900">Punkte fürs Team</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 font-semibold">
-            {sortedMvp.map((item, idx) => {
-              const isDiamond = item.teamId === diamondTeam.id
-              const name = item.participant.userId ? item.participant.user?.name : item.participant.dummyName || "Spieler"
-              return (
-                <tr 
-                  key={item.participant.id} 
-                  onContextMenu={(e) => onContextMenuPlayer?.(e, item.participant)}
-                  className="hover:bg-slate-50 transition-colors"
-                >
-                  <td className="py-3 px-3 font-mono font-bold text-slate-500">
-                    {idx === 0 ? "🥇 1" : idx === 1 ? "🥈 2" : idx === 2 ? "🥉 3" : `${idx + 1}`}
-                  </td>
-                  <td 
-                    onClick={() => onSelectPlayer?.(item.participant)}
-                    className="py-3 px-4 text-slate-900 font-bold hover:text-emerald-700 cursor-pointer transition-colors"
-                    title="Show player profile"
-                  >
-                    <div className="flex items-center gap-2">
-                      {competition.showProfilePicture && (
-                        <PlayerAvatar participant={item.participant} />
-                      )}
-                      <div>
-                        {name}
-                        <span className="text-[10px] text-slate-400 ml-1.5 font-mono">({item.participant.compHandicap})</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                      isDiamond ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-red-100 text-red-800 border border-red-200'
-                    }`}>
-                      {isDiamond ? "♦ Diamond" : "♥ Hearts"}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-center font-mono text-slate-700">{item.matches}</td>
-                  <td className="py-3 px-3 text-center font-mono text-slate-600">
-                    <span className="text-emerald-600 font-bold">{item.wins}</span> - <span className="text-red-600 font-bold">{item.losses}</span> - <span className="text-amber-600 font-bold">{item.ties}</span>
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-black text-emerald-700 text-sm sm:text-base">
-                    {formatCupScore(item.points)} Pkt
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
-}
-
-// 4. DONUT STANDINGS (Ranked by FEWEST team points - opposite of MVP)
-export function RyderCupDonutStandings({ 
-  competition,
-  onContextMenuPlayer,
-  onSelectPlayer
-}: { 
-  competition: any
-  onContextMenuPlayer?: (e: React.MouseEvent, participant: any) => void
-  onSelectPlayer?: (participant: any) => void
-}) {
-  const { diamondTeam, sortedDonuts } = calculateRyderCupPoints(competition)
-
-  return (
-    <div className="bg-white/80 backdrop-blur-sm rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-4 sm:p-6">
-      <div className="flex items-center justify-between mb-4 border-b border-slate-200 pb-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
-            <span className="text-2xl">🍩</span>
-            <span>DONUT-WERTUNG · DIE WENIGSTEN TEAM-PUNKTE</span>
-          </h2>
-          <p className="text-xs text-slate-500">
-            Das Gegenteil vom MVP: Wer hat in den 5 Runden die wenigsten Punkte für sein Team geholt? 0 Punkte = Der absolute Donut-König 🍩👑.
-          </p>
-        </div>
-      </div>
-
-      <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs sm:text-sm">
-          <thead>
-            <tr className="bg-slate-100 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-              <th className="py-3 px-3">Rang</th>
-              <th className="py-3 px-4">Spieler</th>
-              <th className="py-3 px-3">Team</th>
-              <th className="py-3 px-3 text-center">Matches</th>
-              <th className="py-3 px-3 text-center">W - L - T</th>
-              <th className="py-3 px-4 text-right font-black text-pink-600">Punkte fürs Team</th>
-              <th className="py-3 px-4 text-right">Donut-Status</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 font-semibold">
-            {sortedDonuts.map((item, idx) => {
-              const isDiamond = item.teamId === diamondTeam.id
-              const name = item.participant.userId ? item.participant.user?.name : item.participant.dummyName || "Spieler"
-              const isDonutKing = idx === 0 && item.points === 0
-              const isZero = item.points === 0
-
-              return (
-                <tr 
-                  key={item.participant.id} 
-                  onContextMenu={(e) => onContextMenuPlayer?.(e, item.participant)}
-                  className="hover:bg-slate-50 transition-colors"
-                >
-                  <td className="py-3 px-3 font-mono font-bold text-slate-500">
-                    {isDonutKing ? "🍩👑 1" : isZero ? `🍩 ${idx + 1}` : `${idx + 1}`}
-                  </td>
-                  <td 
-                    onClick={() => onSelectPlayer?.(item.participant)}
-                    className="py-3 px-4 text-slate-900 font-bold hover:text-pink-700 cursor-pointer transition-colors"
-                    title="Show player profile"
-                  >
-                    <div className="flex items-center gap-2">
-                      {competition.showProfilePicture && (
-                        <PlayerAvatar participant={item.participant} />
-                      )}
-                      <div>
-                        {name}
-                        <span className="text-[10px] text-slate-400 ml-1.5 font-mono">({item.participant.compHandicap})</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 px-3">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-extrabold uppercase ${
-                      isDiamond ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-red-100 text-red-800 border border-red-200'
-                    }`}>
-                      {isDiamond ? "♦ Diamond" : "♥ Hearts"}
-                    </span>
-                  </td>
-                  <td className="py-3 px-3 text-center font-mono text-slate-700">{item.matches}</td>
-                  <td className="py-3 px-3 text-center font-mono text-slate-600">
-                    <span className="text-emerald-600 font-bold">{item.wins}</span> - <span className="text-red-600 font-bold">{item.losses}</span> - <span className="text-amber-600 font-bold">{item.ties}</span>
-                  </td>
-                  <td className="py-3 px-4 text-right font-mono font-black text-pink-600 text-sm sm:text-base">
-                    {formatCupScore(item.points)} Pkt
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    {isDonutKing ? (
-                      <span className="px-2.5 py-1 rounded-full bg-pink-100 text-pink-700 font-black border border-pink-300 text-[10px] sm:text-[11px] shadow-sm">
-                        🍩 DONUT-KÖNIG (0 Pkt)
-                      </span>
-                    ) : isZero ? (
-                      <span className="px-2.5 py-1 rounded-full bg-pink-50 text-pink-600 font-bold border border-pink-200 text-[10px] sm:text-[11px]">
-                        🍩 0 Punkte
-                      </span>
-                    ) : item.points === 0.5 ? (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 font-semibold border border-amber-200 text-[10px]">
-                        ½ Punkt
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 text-xs font-mono">
-                        {formatCupScore(item.points)} Pkt
-                      </span>
-                    )}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
     </div>
   )
 }

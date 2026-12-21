@@ -10,10 +10,9 @@ import { profilePlayer, type ProfileParticipant } from "@/lib/profile-player"
 import { 
   RyderCupHeroBanner, 
   RyderCupMainStandings, 
-  RyderCupMvpStandings, 
-  RyderCupDonutStandings,
   computeRyderCupStatus
 } from "./components/RyderCupBoard"
+import { RyderCupPlayerStandings } from "./components/RyderCupPlayerStandings"
 import { RyderCupAgendaTab, RyderCupRulesTab } from "./components/RyderCupAgendaRules"
 import { WintercupView } from "./components/WintercupView"
 import { PlayerAvatar } from "./components/PlayerAvatar"
@@ -2844,14 +2843,41 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
         
         {/* Tab 1: Leaderboard */}
         {activeTab === 'leaderboard' && (
-          <div className="space-y-6">
+          <div className={competition.type === "RYDER_CUP" ? "space-y-3 sm:space-y-4" : "space-y-6"}>
+
+            {competition.type === "RYDER_CUP" && (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div role="group" aria-label="TRRC-Wertung" className="grid grid-cols-3 gap-1 rounded-xl border border-slate-300/80 bg-white/90 p-1 shadow-sm sm:w-80">
+                  {[["MAIN", "Cup"], ["MVP", "MVP"], ["DONUTS", "Donut"]].map(([value, name]) => (
+                    <button key={value} type="button" aria-pressed={selectedLeaderboardType === value}
+                      onClick={() => setSelectedLeaderboardType(value)}
+                      className={`min-h-9 rounded-lg px-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800 ${selectedLeaderboardType === value ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
+                      {name}
+                    </button>
+                  ))}
+                </div>
+                {selectedLeaderboardType === "MAIN" && (
+                  <select aria-label="Runde auswählen" value={selectedRoundFilter} onChange={event => setSelectedRoundFilter(event.target.value)}
+                    className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-900">
+                    <option value="TOTAL">Alle Runden</option>
+                    <option value="DAY_1">Tag 1 · T-Golf Palma</option>
+                    <option value="DAY_2">Tag 2 · Golf Son Gual</option>
+                    <option value="DAY_3">Finale · T-Golf Calvià</option>
+                    {competition.rounds.map((round: {id: string; name: string}) => (
+                      <option key={round.id} value={round.id}>{round.name}</option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            )}
 
             {/* Ryder Cup Hero Score Banner */}
-            {competition.type === 'RYDER_CUP' && (
+            {competition.type === 'RYDER_CUP' && selectedLeaderboardType === 'MAIN' && (
               <RyderCupHeroBanner competition={competition} />
             )}
             
             {/* Filter controls */}
+            {competition.type !== 'RYDER_CUP' && (
             <div className="flex flex-col sm:flex-row gap-4 justify-between sm:items-center bg-white/35 backdrop-blur-sm border border-slate-200 p-4 rounded-2xl shadow-sm">
               {/* Left: Dropdowns */}
               <div className="flex flex-wrap items-center gap-4">
@@ -2991,6 +3017,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                 </button>
               </div>
             </div>
+            )}
 
             {(() => {
               // For Ryder Cup competitions:
@@ -3006,18 +3033,10 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                   })
                 }
 
-                if (selectedLeaderboardType === 'MVP') {
+                if (selectedLeaderboardType === 'MVP' || selectedLeaderboardType === 'DONUTS') {
                   return (
-                    <RyderCupMvpStandings 
-                      competition={competition} 
-                      onContextMenuPlayer={(e, p) => handleSinglePlayerContextMenu(e, p)}
-                      onSelectPlayer={handleSelectPlayerProfile}
-                    />
-                  )
-                }
-                if (selectedLeaderboardType === 'DONUTS') {
-                  return (
-                    <RyderCupDonutStandings 
+                    <RyderCupPlayerStandings
+                      view={selectedLeaderboardType}
                       competition={competition} 
                       onContextMenuPlayer={(e, p) => handleSinglePlayerContextMenu(e, p)}
                       onSelectPlayer={handleSelectPlayerProfile}

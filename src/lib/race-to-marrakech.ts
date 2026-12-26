@@ -14,10 +14,11 @@ export const marrakechCourses = [
   {
     key: "royal-palm", name: "Fairmont Royal Palm Golf", par: 72, rating: 69.7, slope: 127,
     pars: [4, 3, 4, 4, 4, 5, 3, 4, 5, 4, 5, 3, 4, 4, 4, 5, 3, 4],
-    indexes: [10, 16, 18, 14, 6, 12, 2, 8, 4, 7, 11, 15, 3, 17, 1, 13, 5, 9],
-    distances: [355, 138, 274, 298, 345, 391, 177, 363, 468, 329, 462, 118, 330, 262, 400, 440, 167, 339],
+    indexes: [9, 15, 17, 13, 6, 11, 2, 7, 4, 8, 12, 16, 3, 18, 1, 14, 5, 10],
+    distances: [355, 138, 274, 298, 345, 391, 177, 363, 468, 329, 426, 118, 330, 262, 400, 440, 167, 339],
     sources: [
-      {label: "Offizielle Club-Scorekarte", url: "https://pub-mediabox-storage.rxweb-prd.com/exhibitor/document/exh-67818498-df72-4ef5-aaa6-dccf2fdcaae9/c5d63655-58d7-4f71-a872-c0552691e8d0.pdf"},
+      {label: "Offizielle Club-Scorekarte", url: "https://worldclass.golf/wp-content/uploads/2025/05/Carte-de-score-Golf.pdf"},
+      {label: "Course Rating und Slope", url: "https://pub-mediabox-storage.rxweb-prd.com/exhibitor/document/exh-67818498-df72-4ef5-aaa6-dccf2fdcaae9/c5d63655-58d7-4f71-a872-c0552691e8d0.pdf"},
       {label: "Club", url: "https://royalpalmgolf-marrakech.com/parcours/"},
     ],
   },

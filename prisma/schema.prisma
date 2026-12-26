@@ -96,6 +96,7 @@ model Competition {
 
   startDate      DateTime?
   endDate        DateTime?
+  finalizedAt    DateTime?
 
   cssConfig      String?   @db.Text // JSON string or CSS text
   bgImage        String?

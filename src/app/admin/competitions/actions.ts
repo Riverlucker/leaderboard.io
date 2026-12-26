@@ -2,7 +2,7 @@
 
 import prisma from "@/lib/prisma"
 import { atomic } from "@/lib/transaction"
-import { requireAdmin, assertRoundCompetition, assertParticipantCompetition, assertTeamCompetition, assertTeeCourse, assertMatchCompetition } from "@/lib/access"
+import { requireAdmin, assertCompetitionOpen, assertRoundCompetition, assertParticipantCompetition, assertTeamCompetition, assertTeeCourse, assertMatchCompetition } from "@/lib/access"
 import { assertHandicap, assertHoles, assertPlayingHandicap, holeNumbers } from "@/lib/access-policy"
 import { getRyderCupMatchWeight, assertMatchWeight } from "@/lib/cup-scoring"
 import { revalidatePath } from "next/cache"
@@ -78,6 +78,7 @@ export async function updateCompetitionGeneral(id: string, data: {
 }) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(id, prisma)
 
 
   const nameVal = data.name?.trim()
@@ -140,6 +141,7 @@ export async function updateCompetitionGeneral(id: string, data: {
 export async function deleteCompetition(id: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(id, prisma)
 
 
   await prisma.competition.delete({
@@ -164,6 +166,7 @@ export async function addRound(compId: string, data: {
 }) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertTeeCourse(data.teeId, data.courseId, prisma)
   assertHoles(data.holesPlayed?.length ? data.holesPlayed : Array.from({length: 18}, (_, i) => i + 1))
 
@@ -238,6 +241,7 @@ export async function addRound(compId: string, data: {
 export async function deleteRound(roundId: string, compId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertRoundCompetition(roundId, compId, prisma)
 
 
@@ -260,6 +264,7 @@ export async function updateRoundHoles(
 ) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, compId, prisma)
   assertHoles(holesPlayed)
   await assertTeeCourse(teeId, checkedRound.courseId, prisma)
@@ -288,6 +293,7 @@ export async function updateRoundHoles(
 export async function addTeam(compId: string, name: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
 
 
   const nameVal = name?.trim()
@@ -315,6 +321,7 @@ export async function addTeam(compId: string, name: string) {
 export async function updateTeamColor(teamId: string, compId: string, color: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const team = await prisma.team.findUnique({ where: { id: teamId } }); if (!team || team.competitionId !== compId) throw new Error("Falsche Teamzuordnung.")
 
 
@@ -332,6 +339,7 @@ export async function updateTeamColor(teamId: string, compId: string, color: str
 export async function deleteTeam(teamId: string, compId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const team = await prisma.team.findUnique({ where: { id: teamId } }); if (!team || team.competitionId !== compId) throw new Error("Falsche Teamzuordnung.")
 
 
@@ -356,6 +364,7 @@ export async function addParticipant(compId: string, data: {
 }) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertTeamCompetition(data.teamId, compId)
   assertHandicap(data.compHandicap)
 
@@ -413,6 +422,7 @@ export async function updateParticipant(partId: string, compId: string, data: {
 }) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertParticipantCompetition(partId, compId, prisma)
   await assertTeamCompetition(data.teamId, compId)
   assertHandicap(data.compHandicap)
@@ -485,6 +495,7 @@ export async function updateParticipant(partId: string, compId: string, data: {
 export async function updateParticipantStars(partId: string, compId: string, stars: number) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertParticipantCompetition(partId, compId, prisma)
 
 
@@ -502,6 +513,7 @@ export async function updateParticipantStars(partId: string, compId: string, sta
 export async function deleteParticipant(partId: string, compId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertParticipantCompetition(partId, compId, prisma)
 
 
@@ -569,6 +581,7 @@ export async function addMatch(roundId: string, compId: string, data: {
 }) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, compId, prisma)
   if (new Set(data.participantIds).size !== data.participantIds.length) throw new Error("Doppelte Teilnehmer.")
   for (const id of data.participantIds) await assertParticipantCompetition(id, compId, prisma)
@@ -626,6 +639,7 @@ export async function addMatch(roundId: string, compId: string, data: {
 export async function updateMatchAllowance(matchId: string, compId: string, handicapAllowance: number | null) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedMatch = await assertMatchCompetition(matchId, compId, prisma)
   assertPlayingHandicap(handicapAllowance)
 
@@ -647,6 +661,7 @@ export async function updateMatchAllowance(matchId: string, compId: string, hand
 export async function updateMatchPlayerAllowance(matchPlayerId: string, compId: string, handicapAllowance: number | null) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const mp = await prisma.matchPlayer.findUnique({where: {id: matchPlayerId}, include: {match: {include: {round: true}}}}); if (!mp || mp.match.round.competitionId !== compId) throw new Error("Falsche Partiezuordnung.")
   assertPlayingHandicap(handicapAllowance)
 
@@ -668,6 +683,7 @@ export async function updateMatchPlayerAllowance(matchPlayerId: string, compId: 
 export async function updateMatchPlayUntilEnd(matchId: string, compId: string, playUntilEnd: boolean) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedMatch = await assertMatchCompetition(matchId, compId, prisma)
 
 
@@ -688,6 +704,7 @@ export async function updateMatchPlayUntilEnd(matchId: string, compId: string, p
 export async function updateMatchHoleRange(matchId: string, compId: string, holeRange: string | null) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedMatch = await assertMatchCompetition(matchId, compId, prisma)
   holeNumbers(holeRange, checkedMatch.round.holesPlayed)
 
@@ -709,6 +726,7 @@ export async function updateMatchHoleRange(matchId: string, compId: string, hole
 export async function deleteMatch(matchId: string, compId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   const checkedMatch = await assertMatchCompetition(matchId, compId, prisma)
 
 
@@ -726,6 +744,7 @@ export async function updateMatchWeight(matchId: string, compId: string, weight:
   await requireAdmin()
   assertMatchWeight(weight)
   await atomic(async db => {
+  await assertCompetitionOpen(compId, db)
     await assertMatchCompetition(matchId, compId, db)
     await db.match.update({where: {id: matchId}, data: {weight}})
   })

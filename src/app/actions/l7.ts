@@ -1,6 +1,6 @@
 "use server"
 
-import { requireUser, assertScoreAccess } from '@/lib/access'
+import { requireUser, assertScoreAccess, assertCompetitionOpen } from '@/lib/access'
 import prisma from '@/lib/prisma'
 import { atomic } from '@/lib/transaction'
 import { revalidatePath } from 'next/cache'
@@ -21,6 +21,7 @@ export async function setL7Enabled(competitionId: string, roundId: string, parti
   const actor = await requireUser()
   if (typeof enabled !== 'boolean') throw new Error('Ungültige L7-Aktivierung.')
   await atomic(async db => {
+    await assertCompetitionOpen(competitionId, db)
     await assertScoreAccess(actor, participantId, roundId, competitionId, undefined, db)
     await db.l7Setting.upsert({where: {participantId_roundId: {participantId, roundId}},
       create: {participantId, roundId, enabled}, update: {enabled}})

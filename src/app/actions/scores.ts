@@ -5,7 +5,8 @@ import { validateL7, type L7Values } from "@/lib/l7"
 import prisma from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 import { atomic } from "@/lib/transaction"
-import { requireUser, requireAdmin, assertScoreAccess, assertRoundCompetition, assertParticipantCompetition, assertTeeCourse } from "@/lib/access"
+import { requireUser, requireAdmin, assertScoreAccess, assertRoundCompetition, assertParticipantCompetition, assertTeeCourse, assertCompetitionOpen } from "@/lib/access"
+import { assertCompetitionWritable } from "@/lib/competition-status"
 import { assertScoreValue, assertPlayingHandicap } from "@/lib/access-policy"
 import { calculateCourseHandicap, getHandicapStrokesOnHole, calculateStablefordPoints, getRoundHoleInfo } from "@/lib/scoring"
 import { getSharedBallScorer, parseHoleRange, readSinglesSegments, usesSharedBall } from "@/lib/matchplay"
@@ -36,6 +37,7 @@ export async function saveBatchScores(
   if (!Array.isArray(inputs) || !inputs.length || inputs.length > 500) throw new Error("Ungültige Scoreliste.")
   const result = await atomic(async db => {
     const competition = await db.competition.findUniqueOrThrow({where: {id: compId}})
+    assertCompetitionWritable(competition)
     if (["WINTERCUP", "CL_FORMAT"].includes(competition.type)) throw new Error("Für dieses Format die Match-Ergebniseingabe verwenden.")
     const scores = []
     const details: string[] = []
@@ -140,6 +142,7 @@ export async function clearPlayerRoundScores(roundId: string, participantId: str
   const actor = await requireAdmin()
   return atomic(async prisma => {
   const checkedParticipant = await prisma.participant.findUniqueOrThrow({where: {id: participantId}})
+  await assertCompetitionOpen(checkedParticipant.competitionId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, checkedParticipant.competitionId, prisma)
 
   const enteredByUserId = actor.id
@@ -184,6 +187,7 @@ export async function saveManualRoundHandicap(
   await requireAdmin()
   return atomic(async prisma => {
   const checkedParticipant = await prisma.participant.findUniqueOrThrow({where: {id: participantId}})
+  await assertCompetitionOpen(checkedParticipant.competitionId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, checkedParticipant.competitionId, prisma)
   assertPlayingHandicap(value)
   await assertTeeCourse(teeId, checkedRound.courseId, prisma)
@@ -229,6 +233,7 @@ export async function saveManualRoundTeamHandicap(
   await requireAdmin()
   return atomic(async prisma => {
   const checkedParticipant = await prisma.participant.findUniqueOrThrow({where: {id: participantId}})
+  await assertCompetitionOpen(checkedParticipant.competitionId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, checkedParticipant.competitionId, prisma)
   assertPlayingHandicap(value)
 
@@ -270,6 +275,7 @@ export async function savePlayerRoundTee(
   await requireAdmin()
   return atomic(async prisma => {
   const checkedParticipant = await prisma.participant.findUniqueOrThrow({where: {id: participantId}})
+  await assertCompetitionOpen(checkedParticipant.competitionId, prisma)
   const checkedRound = await assertRoundCompetition(roundId, checkedParticipant.competitionId, prisma)
   await assertTeeCourse(teeId, checkedRound.courseId, prisma)
 
@@ -323,6 +329,7 @@ export async function savePlayerRoundTee(
 export async function recalculateRoundHandicaps(compId: string, roundId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertRoundCompetition(roundId, compId, prisma)
   if (await prisma.score.count({where: {roundId}})) throw new Error("Für gespielte Runden keine Vorgaben neu berechnen.")
 
@@ -381,6 +388,7 @@ export async function recalculateRoundHandicaps(compId: string, roundId: string)
 export async function recalculatePlayerHandicaps(compId: string, participantId: string) {
   await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertParticipantCompetition(participantId, compId, prisma)
 
   const participant = await prisma.participant.findUnique({
@@ -441,6 +449,7 @@ export async function recalculatePlayerHandicaps(compId: string, participantId: 
 export async function resetAllScores(compId: string, enteredByUserId: string, enteredByUserName: string) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
 
   const enteredByUserId = actor.id
   const enteredByUserName = actor.name || actor.email || "Admin"
@@ -475,6 +484,7 @@ export async function resetAllScores(compId: string, enteredByUserId: string, en
 export async function resetRoundScores(compId: string, roundId: string, enteredByUserId: string, enteredByUserName: string) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertRoundCompetition(roundId, compId, prisma)
 
   const enteredByUserId = actor.id
@@ -506,6 +516,7 @@ export async function resetRoundScores(compId: string, roundId: string, enteredB
 export async function resetPlayerScores(compId: string, participantId: string, enteredByUserId: string, enteredByUserName: string) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertParticipantCompetition(participantId, compId, prisma)
 
   const enteredByUserId = actor.id
@@ -548,6 +559,7 @@ export async function resetPlayerScores(compId: string, participantId: string, e
 export async function resetPlayerRoundScores(compId: string, roundId: string, participantId: string, enteredByUserId: string, enteredByUserName: string) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   await assertRoundCompetition(roundId, compId, prisma)
   await assertParticipantCompetition(participantId, compId, prisma)
 

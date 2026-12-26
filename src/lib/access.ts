@@ -3,6 +3,12 @@ import { auth } from "@/auth"
 import prisma from "@/lib/prisma"
 import type { Prisma } from "@prisma/client"
 import { isAdmin, holeNumbers } from "./access-policy"
+import { assertCompetitionWritable } from "./competition-status"
+
+export async function assertCompetitionOpen(competitionId: string, db: Prisma.TransactionClient = prisma) {
+  const competition = await db.competition.findUniqueOrThrow({where: {id: competitionId}, select: {finalizedAt: true}})
+  assertCompetitionWritable(competition)
+}
 
 export async function requireUser() {
   const session = await auth()

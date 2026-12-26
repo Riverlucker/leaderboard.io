@@ -15,7 +15,7 @@ vi.mock("@/auth",()=>({auth:mock.auth}))
 vi.mock("@/lib/prisma",()=>({default:mock.db}))
 vi.mock("@/lib/transaction",()=>({atomic:(work: (db:typeof mock.db)=>Promise<unknown>)=>work(mock.db)}))
 vi.mock("next/cache",()=>({revalidatePath:vi.fn()}))
-import { saveBatchScores } from "@/app/actions/scores"
+import { saveBatchScores, resetAllScores } from "@/app/actions/scores"
 import { newL7 } from '@/lib/l7'
 
 const input = {participantId:"player",roundId:"round",holeId:"hole",grossStrokes:4,status:null}
@@ -38,6 +38,14 @@ beforeEach(()=>{
 })
 
 describe("Öffentliche Score-Action",()=>{
+  it("sperrt nach Finalisierung auch für Admins Scoreänderungen und Resets", async () => {
+    mock.db.user.findUnique.mockResolvedValue({id: "user", name: "Admin", email: null, role: "ADMIN"})
+    mock.db.competition.findUniqueOrThrow.mockResolvedValue({type: "RYDER_CUP", finalizedAt: new Date()})
+    await expect(saveBatchScores("comp", [input], "", "")).rejects.toThrow("abgeschlossen")
+    await expect(resetAllScores("comp", "", "")).rejects.toThrow("abgeschlossen")
+    expect(mock.db.score.upsert).not.toHaveBeenCalled()
+    expect(mock.db.auditLog.create).not.toHaveBeenCalled()
+  })
   const l7={values:{...newL7(4,4),puttLengths:[18,1.5]},revision:0,mutationId:'test-mutation-123'}
   it('verweigert Statistiken ohne aktiviertes Spielerflag',async()=>{
     await expect(saveBatchScores('comp',[{...input,l7}],'','')).rejects.toThrow('nicht aktiviert')

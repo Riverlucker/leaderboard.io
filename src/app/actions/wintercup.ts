@@ -1,8 +1,9 @@
 "use server"
 
 import prisma from "@/lib/prisma"
+import { assertCompetitionWritable } from "@/lib/competition-status"
 import { atomic } from "@/lib/transaction"
-import { requireAdmin, requireMatchScorer, assertParticipantCompetition, assertMatchCompetition } from "@/lib/access"
+import { requireAdmin, assertCompetitionOpen, requireMatchScorer, assertParticipantCompetition, assertMatchCompetition } from "@/lib/access"
 
 
 import { revalidatePath } from "next/cache"
@@ -37,6 +38,7 @@ interface SaveWintercupVorrundeScoreInput {
 export async function saveWintercupVorrundeScore(input: SaveWintercupVorrundeScoreInput) {
   const { actor } = await requireMatchScorer(input.matchId, input.compId)
   return atomic(async prisma => {
+  await assertCompetitionOpen(input.compId, prisma)
   const verifiedMatch = await assertMatchCompetition(input.matchId, input.compId, prisma)
   if (verifiedMatch.roundId !== input.roundId) throw new Error("Falsche Rundenzuordnung.")
   if (!["WINTERCUP", "CL_FORMAT"].includes((await prisma.competition.findUniqueOrThrow({where: {id: input.compId}})).type)) throw new Error("Falsches Wettbewerbsformat.")
@@ -180,6 +182,7 @@ interface SaveWintercupPlayoffScoreInput {
 export async function saveWintercupPlayoffScore(input: SaveWintercupPlayoffScoreInput) {
   const { actor } = await requireMatchScorer(input.matchId, input.compId)
   return atomic(async prisma => {
+  await assertCompetitionOpen(input.compId, prisma)
   const verifiedMatch = await assertMatchCompetition(input.matchId, input.compId, prisma)
   const playerIds = [input.player1Id, input.player2Id].filter((id): id is string => !!id)
   for (const id of playerIds) await assertParticipantCompetition(id, input.compId, prisma)
@@ -254,6 +257,7 @@ interface ScheduleMatchInput {
 export async function saveWintercupMatchSchedule(input: ScheduleMatchInput) {
   const { actor } = await requireMatchScorer(input.matchId, input.compId)
   return atomic(async prisma => {
+  await assertCompetitionOpen(input.compId, prisma)
   const verifiedMatch = await assertMatchCompetition(input.matchId, input.compId, prisma)
   if (!Number.isFinite(new Date(input.scheduledDateISO).getTime())) throw new Error("Ungültiger Termin.")
 
@@ -403,6 +407,7 @@ export async function saveWintercupMatchSchedule(input: ScheduleMatchInput) {
 export async function saveWintercupBlockedSlots(compId: string, blockedSlots: BlockedSlot[]) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
 
 
   const comp = await prisma.competition.findUnique({ where: { id: compId } })
@@ -434,6 +439,7 @@ export async function saveWintercupBlockedSlots(compId: string, blockedSlots: Bl
 export async function saveClConfig(compId: string, config: ClConfig) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
 
 
   const comp = await prisma.competition.findUnique({ where: { id: compId } })
@@ -473,6 +479,7 @@ interface DeleteMatchScoreInput {
 export async function deleteWintercupMatchScore(input: DeleteMatchScoreInput) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(input.compId, prisma)
   const verifiedMatch = await assertMatchCompetition(input.matchId, input.compId, prisma)
   if (verifiedMatch.roundId !== input.roundId) throw new Error("Falsche Rundenzuordnung.")
 
@@ -539,6 +546,7 @@ export async function resetWintercupScores(
 ) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
+  await assertCompetitionOpen(compId, prisma)
   if (!["ALL", "R1", "R2", "R3", "ZW", "PLAYOFFS"].includes(target)) throw new Error("Ungültiger Resetbereich.")
 
 
@@ -622,6 +630,7 @@ export async function seedClFormatCompetition(compId: string): Promise<{ success
       return { success: false, error: "Competition nicht gefunden." }
     }
 
+    assertCompetitionWritable(comp)
     const config = getClConfig(comp)
     const participantIds = comp.participants.map(p => p.id)
 

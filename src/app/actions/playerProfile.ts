@@ -332,7 +332,7 @@ export async function reviewHandicapRequest(data: {
         const futureParticipants = await prisma.participant.findMany({
           where: {
             userId: req.userId,
-            competition: { startDate: { gt: now } },
+            competition: { startDate: { gt: now }, finalizedAt: null },
             scores: { none: {} }
           }
         })

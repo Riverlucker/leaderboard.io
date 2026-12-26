@@ -13,6 +13,7 @@ import {
   computeRyderCupStatus
 } from "./components/RyderCupBoard"
 import { RyderCupPlayerStandings } from "./components/RyderCupPlayerStandings"
+import { RyderCupPointsPerHole } from "./components/RyderCupPointsPerHole"
 import { RyderCupAgendaTab, RyderCupRulesTab } from "./components/RyderCupAgendaRules"
 import { WintercupView } from "./components/WintercupView"
 import { PlayerAvatar } from "./components/PlayerAvatar"
@@ -21,7 +22,7 @@ import { signIn, signOut } from "next-auth/react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { 
-  Trophy, BookOpen, Key, LogOut, CheckCircle, 
+  Trophy, BookOpen, Key, LogOut, CheckCircle, LockKeyhole,
   Settings, ChevronRight, Users, Play, Edit, 
   HelpCircle, Eye, RefreshCw, X, Loader2, Save, Trash2, ShieldAlert, Home, Plus, Share2,
   Calendar, FileText, User
@@ -860,7 +861,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
       if (typeParam) {
         setSelectedLeaderboardType(typeParam)
       } else if (savedLeaderboard) {
-        if (competition.type === 'RYDER_CUP' && !['MAIN', 'MVP', 'DONUTS'].includes(savedLeaderboard)) {
+        if (competition.type === 'RYDER_CUP' && !['MAIN', 'MVP', 'DONUTS', 'NETTO_PER_HOLE', 'BRUTTO_PER_HOLE'].includes(savedLeaderboard)) {
           setSelectedLeaderboardType('MAIN')
         } else {
           setSelectedLeaderboardType(savedLeaderboard)
@@ -2739,8 +2740,9 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
             ) : (
               <button 
                 onClick={() => handleTabChange('scores')}
+                disabled={Boolean(competition.finalizedAt)}
                 className="p-1.5 md:p-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 transition-colors shadow-sm inline-flex items-center justify-center cursor-pointer"
-                title="Login to Score"
+                title={competition.finalizedAt ? "Cup abgeschlossen" : "Login to Score"}
               >
                 <Key size={16} className="landscape:w-3.5 landscape:h-3.5" />
               </button>
@@ -2767,6 +2769,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
 
           <button
             onClick={() => handleTabChange('scores')}
+            disabled={Boolean(competition.finalizedAt)}
             className={`flex-1 min-w-[95px] py-2 md:py-4 text-center text-xs md:text-sm font-bold border-b-2 transition-all flex items-center justify-center space-x-1.5 md:space-x-2 landscape:py-1 ${
               activeTab === 'scores'
                 ? 'text-emerald-500 bg-emerald-500/20 font-black'
@@ -2774,8 +2777,8 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
             }`}
             style={{ borderBottomColor: activeTab === 'scores' ? primaryColor : 'transparent' }}
           >
-            <Edit size={16} className="landscape:w-3.5 landscape:h-3.5" />
-            <span>Score Entry</span>
+            {competition.finalizedAt ? <LockKeyhole size={16} /> : <Edit size={16} className="landscape:w-3.5 landscape:h-3.5" />}
+            <span>{competition.finalizedAt ? "Abgeschlossen" : "Score Entry"}</span>
           </button>
 
           {isRyderCup && (
@@ -2847,15 +2850,17 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
 
             {competition.type === "RYDER_CUP" && (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div role="group" aria-label="TRRC-Wertung" className="grid grid-cols-3 gap-1 rounded-xl border border-slate-300/80 bg-white/90 p-1 shadow-sm sm:w-80">
-                  {[["MAIN", "Cup"], ["MVP", "MVP"], ["DONUTS", "Donut"]].map(([value, name]) => (
-                    <button key={value} type="button" aria-pressed={selectedLeaderboardType === value}
-                      onClick={() => setSelectedLeaderboardType(value)}
-                      className={`min-h-9 rounded-lg px-2 text-sm font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-800 ${selectedLeaderboardType === value ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>
-                      {name}
-                    </button>
-                  ))}
-                </div>
+                <label className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-300/80 bg-white/95 px-3 py-2 shadow-sm">
+                  <span className="shrink-0 text-[11px] font-bold text-slate-600">Wertung</span>
+                  <select aria-label="TRRC-Wertung" value={selectedLeaderboardType} onChange={event => setSelectedLeaderboardType(event.target.value)}
+                    className="min-w-0 flex-1 bg-transparent py-1 text-sm font-bold text-slate-950 focus-visible:outline-2 focus-visible:outline-slate-700">
+                    <option value="MAIN">Cup-Leaderboard</option>
+                    <option value="MVP">MVP-Wertung</option>
+                    <option value="DONUTS">Donut-Wertung</option>
+                    <option value="NETTO_PER_HOLE">Netto Points per Hole</option>
+                    <option value="BRUTTO_PER_HOLE">Brutto Points per Hole</option>
+                  </select>
+                </label>
                 {selectedLeaderboardType === "MAIN" && (
                   <select aria-label="Runde auswählen" value={selectedRoundFilter} onChange={event => setSelectedRoundFilter(event.target.value)}
                     className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white/95 px-3 py-2 text-sm font-semibold text-slate-900">
@@ -3033,6 +3038,10 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
                   })
                 }
 
+                if (selectedLeaderboardType === 'NETTO_PER_HOLE' || selectedLeaderboardType === 'BRUTTO_PER_HOLE') {
+                  return <RyderCupPointsPerHole competition={competition}
+                    mode={selectedLeaderboardType === "NETTO_PER_HOLE" ? "NETTO" : "BRUTTO"} onSelectPlayer={handleSelectPlayerProfile} />
+                }
                 if (selectedLeaderboardType === 'MVP' || selectedLeaderboardType === 'DONUTS') {
                   return (
                     <RyderCupPlayerStandings
@@ -3858,7 +3867,14 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
         )}
 
         {/* Tab 3: Score Entry */}
-        {activeTab === 'scores' && (
+        {activeTab === 'scores' && competition.finalizedAt && (
+          <section className="rounded-2xl border border-slate-300 bg-white/95 p-5 text-slate-900">
+            <h2 className="flex items-center gap-2 font-extrabold"><LockKeyhole size={18} /> Cup abgeschlossen</h2>
+            <p className="mt-2 text-sm text-slate-600">Die Endergebnisse sind festgeschrieben. Die Score-Eingabe ist deaktiviert.</p>
+            <button type="button" onClick={() => handleTabChange("leaderboard")} className="mt-4 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white">Zum Leaderboard</button>
+          </section>
+        )}
+        {activeTab === 'scores' && !competition.finalizedAt && (
           <div className="space-y-6">
             {!session ? (
               /* Inline Login Form */

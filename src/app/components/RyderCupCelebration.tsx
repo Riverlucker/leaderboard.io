@@ -2,6 +2,8 @@
 
 import { useState, type CSSProperties } from "react"
 import { formatCupScore } from "@/lib/cup-scoring"
+import type { ProfileParticipant } from "@/lib/profile-player"
+import { PlayerAvatar } from "./PlayerAvatar"
 import styles from "./RyderCupCelebration.module.css"
 
 const icons = ["💎", "🏆", "🍾"]
@@ -14,7 +16,11 @@ const particles = [
   [20, 2.8, 22, -26, 165], [70, 3.1, 28, -47, -105], [52, 3.4, 24, 36, 90],
 ]
 
-export function RyderCupCelebration({ diamondPoints, heartsPoints }: {diamondPoints: number; heartsPoints: number}) {
+export function RyderCupCelebration({ diamondPoints, heartsPoints, players }: {
+  diamondPoints: number
+  heartsPoints: number
+  players: (ProfileParticipant & {id: string})[]
+}) {
   const [burst, setBurst] = useState(0)
 
   return (
@@ -28,7 +34,7 @@ export function RyderCupCelebration({ diamondPoints, heartsPoints }: {diamondPoi
             <p className="mt-1.5 text-sm font-semibold text-blue-100 sm:text-base">Sieg im 2. Stechen</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+        <div className="order-2 flex flex-wrap items-center gap-2.5 text-xs sm:order-none sm:text-sm">
           <span className="rounded-lg border border-white/20 bg-white/10 px-2.5 py-2 font-semibold text-blue-100 tabular-nums">
             Diamond {formatCupScore(diamondPoints)} · Hearts {formatCupScore(heartsPoints)}
           </span>
@@ -37,6 +43,13 @@ export function RyderCupCelebration({ diamondPoints, heartsPoints }: {diamondPoi
             Feier abspielen
           </button>
         </div>
+        <ul aria-label="Siegerteam Diamond" className="order-1 grid w-full max-w-sm grid-cols-6 gap-2">
+          {players.map(player => (
+            <li key={player.id} className="min-w-0">
+              <PlayerAvatar participant={player} size="sm" className="size-10! border-2 border-amber-200/70 ring-2 ring-blue-950/30 sm:size-14!" />
+            </li>
+          ))}
+        </ul>
       </div>
       <div key={burst} data-trrc-celebration aria-hidden="true" className={styles.overlay}>
         {particles.map(([left, delay, size, drift, spin], index) => (

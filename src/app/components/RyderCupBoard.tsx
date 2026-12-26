@@ -144,9 +144,10 @@ export function calculateRyderCupPoints(competition: any) {
 
 // 1. HERO BANNER (Shown at the top of the Leaderboard tab)
 export function RyderCupHeroBanner({ competition }: { competition: any }) {
-  const { diamondPoints, heartsPoints, totalPoints, winningPoints } = calculateRyderCupPoints(competition)
+  const { diamondTeam, diamondPoints, heartsPoints, totalPoints, winningPoints } = calculateRyderCupPoints(competition)
   if (competition.uniqueSlug?.toLowerCase() === "trrc26") {
-    return <RyderCupCelebration diamondPoints={diamondPoints} heartsPoints={heartsPoints} />
+    const players = (competition.participants ?? []).filter((player: {teamId?: string | null}) => player.teamId === diamondTeam.id)
+    return <RyderCupCelebration diamondPoints={diamondPoints} heartsPoints={heartsPoints} players={players} />
   }
   const barTotal = totalPoints || 1
 

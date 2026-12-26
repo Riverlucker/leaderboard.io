@@ -14,6 +14,8 @@ import {
 } from "./components/RyderCupBoard"
 import { RyderCupPlayerStandings } from "./components/RyderCupPlayerStandings"
 import { RyderCupPointsPerHole } from "./components/RyderCupPointsPerHole"
+import { RaceToMarrakechDetails } from "./components/RaceToMarrakechDetails"
+import { marrakechSlug } from "@/lib/race-to-marrakech"
 import { RyderCupAgendaTab, RyderCupRulesTab } from "./components/RyderCupAgendaRules"
 import { WintercupView } from "./components/WintercupView"
 import { PlayerAvatar } from "./components/PlayerAvatar"
@@ -3759,6 +3761,7 @@ function StandardCompetitionView({ competition, session, courses, users }: Compe
         {activeTab === 'details' && (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="md:col-span-2 space-y-6">
+              {competition.uniqueSlug === marrakechSlug && <RaceToMarrakechDetails />}
               {/* Settings */}
               <div className="bg-white/35 backdrop-blur-sm border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
                 <h3 className="text-xl font-bold border-b border-slate-150 pb-3" style={{ color: primaryColor }}>

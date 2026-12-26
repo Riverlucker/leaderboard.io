@@ -720,7 +720,8 @@ export function LiveScoreEntry({
             }
           }
 
-          const displayHandicap = segment?.allowance ?? matchplayAllowance ?? courseHandicap
+          const usesFullNetto = competition?.type === "NETTO_STABLEFORD" && playerMatch?.type === "SINGLES"
+          const displayHandicap = usesFullNetto ? courseHandicap : segment?.allowance ?? matchplayAllowance ?? courseHandicap
           const usesTeamAllowance = playerMatch?.type === "CHAPMAN" || playerMatch?.type === "FOURSOMES"
           const strokesOnCurrentHole = segment?.strokes ?? (usesTeamAllowance
             ? getMatchHoleStrokesMap(parseHoleRange(playerMatch.holeRange, round.holesPlayed), round, displayHandicap)[currentHole.number] ?? 0
@@ -754,6 +755,7 @@ export function LiveScoreEntry({
                     <span className={`text-xs font-mono font-bold ${teamConfig ? teamConfig.textLight : 'text-slate-500'}`}>
                       HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"} ({displayHandicap})
                     </span>
+                    {usesFullNetto && <span className="text-[10px] font-semibold text-slate-600">Netto {courseHandicap} · Match {matchplayAllowance ?? 0}</span>}
                     {strokesOnCurrentHole > 0 && (
                       <span 
                         className="inline-flex items-center justify-center bg-cyan-100 text-cyan-800 font-extrabold text-[9px] px-1.5 py-0.2 rounded border border-cyan-300 font-mono"

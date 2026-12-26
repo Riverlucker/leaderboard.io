@@ -427,7 +427,8 @@ export function BulkScorecardEntry({
                 }
               }
 
-              const displayHandicap = matchplayAllowance !== null ? matchplayAllowance : courseHandicap
+              const usesFullNetto = competition?.type === "NETTO_STABLEFORD" && playerMatch?.type === "SINGLES"
+              const displayHandicap = usesFullNetto ? courseHandicap : matchplayAllowance ?? courseHandicap
               const teamStrokes = playerMatch?.type === "CHAPMAN" || playerMatch?.type === "FOURSOMES"
                 ? getMatchHoleStrokesMap(parseHoleRange(playerMatch.holeRange, round.holesPlayed), round, displayHandicap)
                 : null
@@ -444,6 +445,7 @@ export function BulkScorecardEntry({
                     <div className={`text-[10px] font-mono mt-0.5 font-normal ${teamConfig ? teamConfig.textLight : 'text-slate-500'}`}>
                       HC {p.compHandicap !== null ? p.compHandicap.toFixed(1) : "-"}{p.singlesSegmentStrokes ? "" : ` (${displayHandicap})`}
                     </div>
+                    {usesFullNetto && <div className="mt-0.5 text-[10px] text-slate-600">Netto {courseHandicap} · Match {matchplayAllowance ?? 0}</div>}
                   </td>
                   <td className={`px-4 py-2 text-center border-r border-slate-200 text-xs font-mono font-bold border-b border-slate-100/60 ${teamConfig ? `${teamConfig.bg} ${teamConfig.textLight}` : 'bg-white/20 text-cyan-605'}`}>
                     Shots

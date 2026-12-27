@@ -40,4 +40,4 @@ Migration `20261226160000_wintercup_admission` adds registration; `2026122719000
 
 ## Courses and simulator
 
-Adamstal, Dachstein Tauern (Schladming), Gut Altentann, Fontana 2022 are played once in the preliminary rounds and again in that order from intermediate round through final. Yellow/red lengths and simulator previews come from the supplied screenshots. Course ratings are not inferred from them. Men use yellow, women red. Simulator handicap is `(real handicap + 10) * 0.75 - 10`; master player handicaps remain unchanged.
+Adamstal, Dachstein Tauern (Schladming), Gut Altentann, Fontana 2022 are played once in the preliminary rounds and again in that order from intermediate round through final. Yellow/red lengths and simulator previews come from the supplied screenshots. Course ratings are not inferred from them. Men use yellow, women red. Simulator handicap is `(real handicap + 4) * 0.75 - 4`; master player handicaps remain unchanged.

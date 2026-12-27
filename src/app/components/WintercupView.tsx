@@ -509,6 +509,10 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
   // Sort Standings
   vorrundeStandings.sort((a: any, b: any) => {
+    if (isWintercup27 && a.playedMatches === 0 && b.playedMatches === 0) {
+      const placeholderOrder = Number(isDummyPlayer(a.participant)) - Number(isDummyPlayer(b.participant))
+      if (placeholderOrder !== 0) return placeholderOrder
+    }
     if (selectedLeaderboardType === "NETTO") {
       if (b.totalNetto !== a.totalNetto) return b.totalNetto - a.totalNetto
       if (b.matchPoints !== a.matchPoints) return b.matchPoints - a.matchPoints

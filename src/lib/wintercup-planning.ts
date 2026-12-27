@@ -10,7 +10,7 @@ export function mergeAvailabilityWindows(windows: AvailabilityWindow[]) {
   }
   return merged
 }
-export function simulatorHandicap(handicap: number) { return (handicap + 10) * 0.75 - 10 }
+export function simulatorHandicap(handicap: number) { return (handicap + 4) * 0.75 - 4 }
 export function assertWintercupWindow(start: Date, end: Date, roundName = "Vorrunde 1", booked: number[] = []) {
   const s = +start, e = +end
   const period = WINTERCUP_PERIODS.find(p => p.roundName === roundName)

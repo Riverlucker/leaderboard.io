@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { assertWintercupSlot, balancedWintercupDraw, commonWintercupSlots, HOURS_3, isDummyPlayer, overlaps, scheduleWintercup, viennaInput, wintercupHonor } from "@/lib/wintercup-planning"
+import { assertWintercupSlot, assertWintercupWindow, mergeAvailabilityWindows, simulatorHandicap, balancedWintercupDraw, commonWintercupSlots, HOURS_3, isDummyPlayer, overlaps, scheduleWintercup, viennaInput, wintercupHonor } from "@/lib/wintercup-planning"
+import { WINTERCUP_COURSES, wintercupCourseForRound } from "@/lib/wintercup-courses"
 
 const start = (value: string) => +viennaInput(`2027-${value}`)
 function seeded(seed: number) {return () => {seed = (1664525 * seed + 1013904223) >>> 0;return seed / 4294967296}}
@@ -12,7 +13,7 @@ describe("Wintercup Kalender", () => {
   })
   it("prüft vollständige Termine, Sperrgrenzen und die Zwischenrunde", () => {
     expect(() => assertWintercupSlot(viennaInput("2027-01-09T23:00"))).toThrow()
-    expect(() => assertWintercupSlot(viennaInput("2027-02-24T21:00"))).not.toThrow()
+    expect(() => assertWintercupSlot(viennaInput("2027-02-24T20:00"))).not.toThrow()
     expect(() => assertWintercupSlot(viennaInput("2027-02-24T21:30"))).toThrow()
     expect(() => assertWintercupSlot(viennaInput("2027-02-25T10:00"))).toThrow()
     expect(() => assertWintercupSlot(viennaInput("2027-02-28T14:30"), "Zwischenrunde")).toThrow()
@@ -24,6 +25,31 @@ describe("Wintercup Kalender", () => {
     expect(() => assertWintercupSlot(new Date(start("01-10T12:30")), "Vorrunde 1", [booked])).toThrow()
     expect(() => assertWintercupSlot(new Date(start("01-10T13:00")), "Vorrunde 1", [booked])).not.toThrow()
   })
+})
+
+describe("Verfügbarkeitsblöcke", () => {
+  it("erlaubt 09–14 als einen Block und plant passende dreistündige Fenster darin", () => {
+    const window = {start: start("01-10T09:00"), end: start("01-10T14:00")}
+    expect(() => assertWintercupWindow(new Date(window.start), new Date(window.end))).not.toThrow()
+    const slots = commonWintercupSlots(["a", "b"], {a: [window], b: [{start: start("01-10T10:00"), end: start("01-10T15:00")}]})
+    expect(slots).toEqual([start("01-10T10:00"), start("01-10T10:30"), start("01-10T11:00")])
+  })
+  it("begrenzt alle Matchstarts auf 09–20 Uhr und das Ende auf 23 Uhr", () => {
+    expect(() => assertWintercupSlot(viennaInput("2027-01-10T08:30"))).toThrow()
+    expect(() => assertWintercupSlot(viennaInput("2027-01-10T09:00"))).not.toThrow()
+    expect(() => assertWintercupSlot(viennaInput("2027-01-10T20:00"))).not.toThrow()
+    expect(() => assertWintercupSlot(viennaInput("2027-01-10T20:30"))).toThrow()
+    expect(() => assertWintercupWindow(viennaInput("2027-01-10T09:00"), viennaInput("2027-01-10T11:30"))).toThrow()
+  })
+  it("prüft Kollisionen im gesamten Block, auch nach den ersten drei Stunden", () => {
+    expect(() => assertWintercupWindow(viennaInput("2027-01-10T09:00"), viennaInput("2027-01-10T16:00"), "Vorrunde 1", [start("01-10T14:00")])).toThrow()
+    expect(mergeAvailabilityWindows([{start: 1, end: 5}, {start: 3, end: 8}, {start: 10, end: 12}])).toEqual([{start: 1, end: 8}, {start: 10, end: 12}])
+  })
+})
+it("berechnet die angeforderten Simulator-Handicaps exakt und ordnet die Plätze wiederholt zu", () => {
+  expect([0, 5, 10, 20, 30].map(simulatorHandicap)).toEqual([-2.5, 1.25, 5, 12.5, 20])
+  for (const [i, stage] of ["Zwischenrunde", "Viertelfinale", "Halbfinale", "Finale"].entries()) expect(wintercupCourseForRound(stage)).toBe(WINTERCUP_COURSES[i])
+  expect(WINTERCUP_COURSES.map(c => [c.yellow, c.red])).toEqual([[5582, 4807], [5533, 4780], [5670, 4587], [5830, 4861]])
 })
 
 describe("Auslosung", () => {

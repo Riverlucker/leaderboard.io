@@ -17,6 +17,8 @@ import { WintercupPlayerIdentity } from "./WintercupPlayerIdentity"
 import { WintercupAgenda } from "./WintercupAgenda"
 import { WintercupAvailability } from "./WintercupAvailability"
 import { WintercupPlanningAdmin } from "./WintercupPlanningAdmin"
+import { WintercupRules } from "./WintercupRules"
+import { WintercupCourseCard } from "./WintercupCourseCard"
 import { WINTERCUP_SLUG, isDummyPlayer } from "@/lib/wintercup-planning"
 import { getClConfig, isRoundPairingsAnonymized, getQualificationStructure } from "@/lib/clFormat"
 
@@ -756,6 +758,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
         {activeTab === 'leaderboard' && (
           <div className="space-y-6">
+            {isWintercup27 && selectedLeaderboardType === 'PAIRINGS' && activeRound?.name && selectedRoundFilter !== 'TOTAL' && selectedRoundFilter !== 'PLAYOFFS' && <WintercupCourseCard roundName={activeRound.name} />}
             {isWintercup27 && !actualDraw && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Dummy-Paarungen</strong><p className="mt-1">Dies sind vorläufige Beispiel-Paarungen. Die echten Paarungen werden am 08.01. ausgelost und am 10.01.2027 veröffentlicht.</p></div>}
             {isWintercup27 && competition.wintercupPairingsPending && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"><strong>Auslosung abgeschlossen</strong><p className="mt-1">Die echten Paarungen werden am 10.01.2027 veröffentlicht.</p></div>}
             {/* Filter Controls Bar (Exact layout from user screenshot) */}
@@ -1375,7 +1378,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                   <div className="space-y-4">
                     <div className="bg-white/45 backdrop-blur-sm border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 text-xs">
                       <div>
-                        <span className="font-black text-emerald-700 uppercase tracking-wider block">Zwischenrunde • Westendorf</span>
+                        <span className="font-black text-emerald-700 uppercase tracking-wider block">Zwischenrunde • {isWintercup27 ? "Adamstal" : "Westendorf"}</span>
                         <span className="text-slate-600 font-bold text-[11px]">1v1 Matchplay (Platz 5–12)</span>
                       </div>
 
@@ -1585,7 +1588,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
                     {/* Viertelfinale */}
                     <div className="space-y-3">
-                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Viertelfinale (Schönborn)</h4>
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Viertelfinale ({isWintercup27 ? "Dachstein Tauern" : "Schönborn"})</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {sortRoundMatches(rVF?.matches || [], rVF?.id).map((match: any, idx: number) => {
                           const vfTitles = [
@@ -1675,7 +1678,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
                     {/* Halbfinale */}
                     <div className="space-y-3">
-                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Halbfinale (Diamond Country Club)</h4>
+                      <h4 className="text-xs font-black text-slate-700 uppercase tracking-wider">Halbfinale ({isWintercup27 ? "Gut Altentann" : "Diamond Country Club"})</h4>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {sortRoundMatches(rHF?.matches || [], rHF?.id).map((match: any, idx: number) => {
                           const canEdit = canUserEditMatch(match)
@@ -1853,7 +1856,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                   </div>
                 </div>
 
-                <div className="bg-white/70 backdrop-blur-md border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+                <div data-wintercup-standings className="bg-white/70 backdrop-blur-md border border-slate-200 rounded-3xl overflow-hidden shadow-sm [&_td]:!py-1.5 [&_td]:!px-2 [&_th]:!py-2 [&_th]:!px-2 [&_td:first-child]:!w-10 [&_td:nth-child(2)]:min-w-44 [&_td:nth-child(4)]:whitespace-nowrap [&_td:last-child]:whitespace-nowrap">
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse">
                       <thead>
@@ -1893,7 +1896,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                 className="py-3.5 px-4 font-extrabold text-slate-900 hover:text-emerald-700 cursor-pointer transition-colors"
                                 title="Show player profile"
                               >
-                                <WintercupPlayerIdentity participant={row.participant} honors={isWintercup27} />
+                                <WintercupPlayerIdentity participant={row.participant} honors={isWintercup27} compact />
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-slate-600">
@@ -1940,7 +1943,8 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
         )}
 
         {/* --- DETAILS TAB (ONLY Reglement & Austragungsmodus) --- */}
-        {activeTab === 'details' && (
+        {activeTab === 'details' && isWintercup27 && <WintercupRules />}
+        {activeTab === 'details' && !isWintercup27 && (
           <div className="bg-white/60 backdrop-blur-md border border-slate-200 rounded-3xl p-6 shadow-sm space-y-6">
             <div className="border-b border-slate-200 pb-4">
               <h3 className="text-xl font-black text-slate-900">Mattsee Wintercup 27 – Reglement & Austragungsmodus</h3>

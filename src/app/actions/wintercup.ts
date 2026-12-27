@@ -288,7 +288,7 @@ export async function saveWintercupMatchSchedule(input: ScheduleMatchInput) {
     assertWintercupSlot(start, targetMatch.round.name, booked.map(m => +m.scheduledDate!))
     if (targetMatch.round.name.startsWith("Vorrunde")) {
       const players = await prisma.participant.findMany({where: {id: {in: verifiedMatch.matchPlayers.map(p => p.participantId)}}, include: {availability: true}})
-      const shared = commonWintercupSlots(players.map(p => p.id), Object.fromEntries(players.map(p => [p.id, p.availability.map(a => +a.startsAt)])))
+      const shared = commonWintercupSlots(players.map(p => p.id), Object.fromEntries(players.map(p => [p.id, p.availability.map(a => ({start: +a.startsAt, end: +a.endsAt}))])))
       if (!shared.includes(+start)) throw new Error("Für diesen Termin liegt keine gemeinsame 3-Stunden-Verfügbarkeit aller Spieler vor.")
     }
     await prisma.match.update({where: {id: matchId}, data: {scheduledDate: start}})

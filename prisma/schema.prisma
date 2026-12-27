@@ -164,6 +164,7 @@ model Availability {
   participantId String
   participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
   startsAt DateTime
+  endsAt DateTime
   @@unique([participantId, startsAt])
 }
 

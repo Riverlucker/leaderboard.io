@@ -196,7 +196,7 @@ export function WintercupScheduleModal({
           <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 font-medium space-y-1">
             <p>Spieldauer für diese Partie: <strong>{durationText}</strong></p>
             <p className="text-[11px] text-emerald-800">
-              Zeitraum: {minDate} bis {maxDate} (10:00 – 21:00 Uhr).
+              Zeitraum: {minDate} bis {maxDate} ({competition.uniqueSlug === WINTERCUP_SLUG ? "09:00–23:00 Uhr, letzter Start 20:00" : "10:00–21:00 Uhr"}).
             </p>
             {clConfig.exclusiveScheduling && (
               <p className="text-[10px] text-emerald-700 font-bold">
@@ -231,7 +231,7 @@ export function WintercupScheduleModal({
               className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-2.5 text-slate-900 font-bold text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm"
             >
               {Array.from({ length: 23 }, (_, i) => {
-                const hour = 10 + Math.floor(i / 2)
+                const hour = (competition.uniqueSlug === WINTERCUP_SLUG ? 9 : 10) + Math.floor(i / 2)
                 const min = i % 2 === 0 ? "00" : "30"
                 if (hour > 21) return null
                 const time = `${String(hour).padStart(2, '0')}:${min}`

@@ -6,17 +6,19 @@ const mock = vi.hoisted(() => ({
     participant: {findFirst: vi.fn(), count: vi.fn(), update: vi.fn()},
     user: {findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn()},
     auditLog: {create: vi.fn()},
+    availability: {findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn()},
+    match: {findMany: vi.fn()},
   },
 }))
 vi.mock("server-only", () => ({}))
 vi.mock("@/auth", () => ({auth: async () => mock.session}))
 vi.mock("@/lib/prisma", () => ({default: mock.db}))
-vi.mock("@/lib/access", () => ({requireAdmin: vi.fn(), requireUser: vi.fn(), assertCompetitionOpen: vi.fn()}))
+vi.mock("@/lib/access", () => ({requireAdmin: vi.fn(), requireUser: vi.fn().mockResolvedValue({id: "existing-user"}), assertCompetitionOpen: vi.fn()}))
 vi.mock("@/lib/profile-image", () => ({prepareProfileImage: vi.fn().mockResolvedValue(undefined)}))
 vi.mock("@/lib/transaction", () => ({atomic: async (work: (db: typeof mock.db) => Promise<unknown>) => {try {return await work(mock.db)} catch (e) {mock.rolledBack = true;throw e}}}))
 vi.mock("next/cache", () => ({revalidatePath: vi.fn()}))
 vi.mock("bcryptjs", () => ({default: {hash: vi.fn().mockResolvedValue("hashed-password"), compare: vi.fn().mockResolvedValue(false)}}))
-import { joinWintercup } from "@/app/actions/wintercup-registration"
+import { joinWintercup, saveWintercupAvailability } from "@/app/actions/wintercup-registration"
 
 const input = {token: "a".repeat(43), name: "Existing Player", email: "player@example.com", handicap: 12.4, confirmed: true, createAccount: false}
 beforeEach(() => {
@@ -75,4 +77,22 @@ it("erlaubt eine E-Mail-Änderung nur mit aktuellem Passwort", async () => {
   expect(await joinWintercup({...input, email: "different@example.com", currentPassword: "wrong"})).toMatchObject({success: false, error: expect.stringContaining("Passwort")})
   expect(mock.db.user.update).not.toHaveBeenCalled()
   expect(mock.db.competitionAdmission.updateMany).not.toHaveBeenCalled()
+})
+it("speichert 09–14 als genau einen Block mit echter Endzeit", async () => {
+  mock.db.participant.findFirst.mockResolvedValue({id: "member", competitionId: "wintercup", user: {name: "Existing Player"}})
+  mock.db.match.findMany.mockResolvedValue([])
+  mock.db.availability.findMany.mockResolvedValue([])
+  expect(await saveWintercupAvailability([{start: "2027-01-10T09:00", end: "2027-01-10T14:00"}], false)).toMatchObject({success: true})
+  expect(mock.db.availability.createMany).toHaveBeenCalledWith({data: [{participantId: "member", startsAt: new Date("2027-01-10T08:00:00Z"), endsAt: new Date("2027-01-10T13:00:00Z")}]})
+})
+it("blockiert eine Buchungskollision im hinteren Teil eines langen Blocks vor jeder Mutation", async () => {
+  mock.db.participant.findFirst.mockResolvedValue({id: "member", competitionId: "wintercup", user: {name: "Existing Player"}})
+  mock.db.match.findMany.mockResolvedValue([{scheduledDate: new Date("2027-01-10T12:00:00Z")}])
+  mock.db.availability.findMany.mockResolvedValue([])
+  expect(await saveWintercupAvailability([{start: "2027-01-10T09:00", end: "2027-01-10T14:00"}], false)).toMatchObject({success: false})
+  expect(mock.db.availability.deleteMany).not.toHaveBeenCalled()
+})
+it("zählt acht überlappende Vorschläge nicht als acht unabhängige Blöcke", async () => {
+  expect(await saveWintercupAvailability(Array.from({length: 8}, () => ({start: "2027-01-10T09:00", end: "2027-01-10T14:00"})), true)).toMatchObject({success: false, error: expect.stringContaining("acht")})
+  expect(mock.db.availability.deleteMany).not.toHaveBeenCalled()
 })

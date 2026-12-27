@@ -28,7 +28,7 @@ The draw is stored on 8 January. The public server response omits actual MatchPl
 
 ## Availability and scheduling
 
-Each proposal is a three-hour window. Overlapping or adjacent proposals form continuous availability. The scheduler finds common windows at half-hour intervals, handles the most constrained flights first, and uses bounded branch-and-bound to improve the number scheduled. It reports remaining flights and whether its search budget was reached; a globally optimal solution is not guaranteed.
+Each proposal is a block of at least three hours, e.g. 09:00–14:00, with its own start and end. Daily playing hours are 09:00–23:00; matches start no later than 20:00. Overlapping or adjacent proposals form continuous availability. The scheduler finds common windows at half-hour intervals, handles the most constrained flights first, and uses bounded branch-and-bound to improve the number scheduled. It reports remaining flights and whether its search budget was reached; a globally optimal solution is not guaranteed.
 
 Scheduling runs when a real draw exists and all actual participants have confirmed at least eight proposals: either immediately after drawing, or when the last player confirms. Confirmation and automatic booking are atomic. The administrator can retry open flights. Existing bookings are retained, and every booking exclusively occupies the facility for three hours. Manual preliminary bookings must also be covered by all players' availability. New proposals cannot overlap bookings; previously saved proposals may be retained after becoming bookings.
 
@@ -36,4 +36,8 @@ Participant-owned availability is fetched only after authentication. The public 
 
 ## Database and verification
 
-Migration `20261226160000_wintercup_admission` is additive. Backup/restore supports schema version 10 and includes both new tables. Tests cover token reuse/concurrent claims, existing/new account admission, registration deadlines, blackout boundaries, collision handling, shared windows, and distinct opponents for all supported group sizes. Other competitions and their scores are not changed by the operational Wintercup setup.
+Migration `20261226160000_wintercup_admission` adds registration; `20261227190000_availability_blocks` adds block end times and preserves existing proposals as three-hour windows. Backup/restore supports schema version 11. Tests cover token reuse/concurrent claims, existing/new account admission, registration deadlines, blackout boundaries, full-block collision handling, shared windows, and distinct opponents for all supported group sizes. Other competitions and their scores are not changed by the operational Wintercup setup.
+
+## Courses and simulator
+
+Adamstal, Dachstein Tauern (Schladming), Gut Altentann, Fontana 2022 are played once in the preliminary rounds and again in that order from intermediate round through final. Yellow/red lengths and simulator previews come from the supplied screenshots. Course ratings are not inferred from them. Men use yellow, women red. Simulator handicap is `(real handicap + 10) * 0.75 - 10`; master player handicaps remain unchanged.

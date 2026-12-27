@@ -9,7 +9,7 @@ import { atomic } from "@/lib/transaction"
 import prisma from "@/lib/prisma"
 import { invitationHash, validateProfileEmail, validateProfilePassword } from "@/lib/invitation-token"
 import { prepareProfileImage } from "@/lib/profile-image"
-import { WINTERCUP_SLUG, REGISTRATION_END, AVAILABILITY_END, PRELIM_START, assertWintercupSlot, viennaInput, isDummyPlayer, balancedWintercupDraw, scheduleWintercup } from "@/lib/wintercup-planning"
+import { WINTERCUP_SLUG, REGISTRATION_END, AVAILABILITY_END, PRELIM_START, HOURS_3, assertWintercupSlot, assertWintercupWindow, mergeAvailabilityWindows, viennaInput, isDummyPlayer, balancedWintercupDraw, scheduleWintercup } from "@/lib/wintercup-planning"
 
 type JoinInput = {token: string; name: string; email: string; handicap: number; image?: string; password?: string; currentPassword?: string; confirmed: boolean; createAccount: boolean}
 const refresh = () => revalidatePath("/")
@@ -70,7 +70,7 @@ export async function getWintercupAvailability() {
     prisma.availability.findMany({where: {participantId: p.id}, orderBy: {startsAt: "asc"}}),
     prisma.match.findMany({where: {round: {competitionId: p.competitionId}, scheduledDate: {not: null}}, select: {id: true, scheduledDate: true, matchPlayers: {select: {participantId: true}}}}),
   ])
-  return {slots: slots.map(s => s.startsAt.toISOString()), submitted: !!p.availabilitySubmittedAt, closed: new Date() >= AVAILABILITY_END,
+  return {slots: slots.map(s => s.startsAt.toISOString()), blocks: slots.map(s => ({start: s.startsAt.toISOString(), end: s.endsAt.toISOString()})), submitted: !!p.availabilitySubmittedAt, closed: new Date() >= AVAILABILITY_END,
     booked: matches.map(m => ({id: m.id, startsAt: m.scheduledDate!.toISOString(), own: m.matchPlayers.some(mp => mp.participantId === p.id)}))}
 }
 
@@ -82,7 +82,7 @@ async function scheduleInTransaction(db: Prisma.TransactionClient, competitionId
   if (participants.some(p => isDummyPlayer(p) || !p.availabilitySubmittedAt || p.availability.length < 8)) throw new Error("Für die automatische Planung müssen alle Teilnehmer mindestens acht Termine bestätigt haben.")
   const matches = await db.match.findMany({where: {round: {competitionId}}, include: {round: true, matchPlayers: true}})
   const booked = matches.filter(m => m.scheduledDate).map(m => +m.scheduledDate!)
-  const availability = Object.fromEntries(participants.map(p => [p.id, p.availability.map(a => +a.startsAt).filter(s => {try {assertWintercupSlot(new Date(s));return true} catch {return false}})]))
+  const availability = Object.fromEntries(participants.map(p => [p.id, p.availability.map(a => ({start: +a.startsAt, end: +a.endsAt})).filter(w => {try {assertWintercupWindow(new Date(w.start), new Date(w.end));return true} catch {return false}})]))
   const pending = matches.filter(m => !m.scheduledDate && m.round.name.startsWith("Vorrunde"))
   const result = scheduleWintercup(pending.map(m => ({id: m.id, players: m.matchPlayers.map(p => p.participantId)})), availability, booked)
   for (const assignment of result.assignments) {
@@ -94,25 +94,29 @@ async function scheduleInTransaction(db: Prisma.TransactionClient, competitionId
   return {scheduled: result.assignments.length, remaining: result.unscheduled.length, searchLimited: result.searchLimited}
 }
 
-export async function saveWintercupAvailability(values: string[], confirm: boolean) {
+export async function saveWintercupAvailability(values: (string | {start: string; end: string})[], confirm: boolean) {
   try {
     const actor = await requireUser()
     if (new Date() >= AVAILABILITY_END) throw new Error("Die Eingabefrist endete am 09.01.2027. Bitte Christoph kontaktieren.")
     if (values.length > 250) throw new Error("Bitte höchstens 250 Vorschläge eingeben.")
-    const dates = [...new Set(values)].map(viennaInput)
-    if (dates.some(d => d.getUTCMinutes() !== 0 && d.getUTCMinutes() !== 30)) throw new Error("Bitte Termine zur vollen oder halben Stunde wählen.")
-    if (confirm && dates.length < 8) throw new Error("Bitte mindestens acht verschiedene Termine vorschlagen.")
+    const raw = values.map(v => typeof v === "string" ? {start: +viennaInput(v), end: +viennaInput(v) + HOURS_3} : {start: +viennaInput(v.start), end: +viennaInput(v.end)})
+    for (const w of raw) {
+      assertWintercupWindow(new Date(w.start), new Date(w.end))
+      if ([w.start, w.end].some(t => t % 1800000 !== 0)) throw new Error("Bitte Zeiten zur vollen oder halben Stunde wählen.")
+    }
+    const windows = mergeAvailabilityWindows(raw)
+    if (confirm && windows.length < 8) throw new Error("Bitte mindestens acht verschiedene Verfügbarkeitsblöcke vorschlagen.")
     const result = await atomic(async db => {
       const p = await member(db, actor.id)
       await assertCompetitionOpen(p.competitionId, db)
       if (new Date() >= AVAILABILITY_END) throw new Error("Die Eingabefrist ist abgelaufen.")
       const booked = await db.match.findMany({where: {round: {competitionId: p.competitionId}, scheduledDate: {not: null}}, select: {scheduledDate: true}})
-      const previous = await db.availability.findMany({where: {participantId: p.id}, select: {startsAt: true}})
-      const previousStarts = new Set(previous.map(a => +a.startsAt))
+      const previous = await db.availability.findMany({where: {participantId: p.id}, select: {startsAt: true, endsAt: true}})
+      const previousWindows = new Set(previous.map(a => `${+a.startsAt}/${+a.endsAt}`))
       // Existing proposals may have become bookings since the last save; only new choices must avoid them.
-      for (const date of dates) assertWintercupSlot(date, "Vorrunde 1", previousStarts.has(+date) ? [] : booked.map(m => +m.scheduledDate!))
+      for (const w of windows) assertWintercupWindow(new Date(w.start), new Date(w.end), "Vorrunde 1", previousWindows.has(`${w.start}/${w.end}`) ? [] : booked.map(m => +m.scheduledDate!))
       await db.availability.deleteMany({where: {participantId: p.id}})
-      await db.availability.createMany({data: dates.map(startsAt => ({participantId: p.id, startsAt}))})
+      await db.availability.createMany({data: windows.map(w => ({participantId: p.id, startsAt: new Date(w.start), endsAt: new Date(w.end)}))})
       await db.participant.update({where: {id: p.id}, data: {availabilitySubmittedAt: confirm ? new Date() : null}})
       let planning: {scheduled: number; remaining: number; searchLimited: boolean} | undefined
       if (confirm) {

@@ -1,5 +1,26 @@
 export const WINTERCUP_SLUG = "wintercup-26-27"
 export const HOURS_3 = 3 * 60 * 60 * 1000
+export type AvailabilityWindow = {start: number; end: number}
+export function mergeAvailabilityWindows(windows: AvailabilityWindow[]) {
+  const merged: AvailabilityWindow[] = []
+  for (const window of [...windows].sort((a, b) => a.start - b.start)) {
+    const last = merged.at(-1)
+    if (last && window.start <= last.end) last.end = Math.max(last.end, window.end)
+    else merged.push({...window})
+  }
+  return merged
+}
+export function simulatorHandicap(handicap: number) { return (handicap + 10) * 0.75 - 10 }
+export function assertWintercupWindow(start: Date, end: Date, roundName = "Vorrunde 1", booked: number[] = []) {
+  const s = +start, e = +end
+  const period = WINTERCUP_PERIODS.find(p => p.roundName === roundName)
+  if (!period || !Number.isFinite(s) || !Number.isFinite(e) || e - s < HOURS_3) throw new Error("Ein Verfügbarkeitsblock muss mindestens drei Stunden umfassen.")
+  const localStart = new Date(s + 3600000).toISOString(), localEnd = new Date(e + 3600000).toISOString()
+  if (localStart.slice(0, 10) !== localEnd.slice(0, 10) || localStart.slice(11, 19) < "09:00:00" || localEnd.slice(11, 19) > "23:00:00") throw new Error("Spielzeit täglich 09:00–23:00 Uhr; letzter Matchstart 20:00 Uhr.")
+  if (s < +new Date(`${period.startDate}T00:00:00+01:00`) || e > +new Date(`${period.endDate}T23:59:59.999+01:00`)) throw new Error("Der vollständige Block muss im Spielzeitraum liegen.")
+  if (s < +BLACKOUT_END && e > +BLACKOUT_START) throw new Error("Gesperrt: 25.02., 00:00 bis 28.02., 15:00 Uhr (Wien).")
+  if (booked.some(b => s < b + HOURS_3 && b < e)) throw new Error("Dieser Zeitraum ist bereits durch eine 3-Stunden-Partie belegt.")
+}
 export const REGISTRATION_END = new Date("2027-01-08T00:00:00+01:00")
 export const AVAILABILITY_END = new Date("2027-01-10T00:00:00+01:00")
 export const PRELIM_START = new Date("2027-01-10T00:00:00+01:00")
@@ -25,11 +46,7 @@ export function viennaInput(value: string) {
   return date
 }
 export function assertWintercupSlot(start: Date, roundName = "Vorrunde 1", booked: number[] = []) {
-  const s = start.getTime(), e = s + HOURS_3
-  const period = WINTERCUP_PERIODS.find(p => p.roundName === roundName)
-  if (!period || !Number.isFinite(s) || s < +new Date(`${period.startDate}T00:00:00+01:00`) || e > +new Date(`${period.endDate}T23:59:59.999+01:00`)) throw new Error("Der vollständige 3-Stunden-Termin muss im Spielzeitraum liegen.")
-  if (s < +BLACKOUT_END && e > +BLACKOUT_START) throw new Error("Gesperrt: 25.02., 00:00 bis 28.02., 15:00 Uhr (Wien).")
-  if (booked.some(b => overlaps(s, b))) throw new Error("Dieser Zeitraum ist bereits durch eine 3-Stunden-Partie belegt.")
+  assertWintercupWindow(start, new Date(+start + HOURS_3), roundName, booked)
 }
 export function wintercupHonor(userId?: string | null) {
   const awards: Record<string, {color: string; label: string}> = {
@@ -95,14 +112,14 @@ export function balancedWintercupDraw(players: DrawPlayer[], random = Math.rando
 
 export type PlanningMatch = {id: string; players: string[]}
 /** Shared three-hour windows, including staggered starts within overlapping proposals. */
-export function commonWintercupSlots(players: string[], availability: Record<string, number[]>) {
+export function commonWintercupSlots(players: string[], availability: Record<string, (number | AvailabilityWindow)[]>) {
   if (!players.length) return []
   const windows = Object.fromEntries(players.map(id => {
     const merged: {start: number; end: number}[] = []
-    for (const start of [...(availability[id] || [])].sort((a, b) => a - b)) {
+    for (const {start, end} of (availability[id] || []).map(w => typeof w === "number" ? {start: w, end: w + HOURS_3} : w).sort((a, b) => a.start - b.start)) {
       const last = merged.at(-1)
-      if (last && start <= last.end) last.end = Math.max(last.end, start + HOURS_3)
-      else merged.push({start, end: start + HOURS_3})
+      if (last && start <= last.end) last.end = Math.max(last.end, end)
+      else merged.push({start, end})
     }
     return [id, merged]
   }))
@@ -115,7 +132,7 @@ export function commonWintercupSlots(players: string[], availability: Record<str
   return [...slots].sort((a, b) => a - b)
 }
 /** Bounded maximum-cardinality search; retain best feasible solution when the budget is reached. */
-export function scheduleWintercup(matches: PlanningMatch[], availability: Record<string, number[]>, booked: number[] = [], budget = 12000) {
+export function scheduleWintercup(matches: PlanningMatch[], availability: Record<string, (number | AvailabilityWindow)[]>, booked: number[] = [], budget = 12000) {
   const candidates = matches.map(m => ({...m, slots: commonWintercupSlots(m.players, availability).filter(s => !booked.some(b => overlaps(s, b)))}))
   let best: {id: string; startsAt: number}[] = [], nodes = 0, exhausted = false
   const deadline = Date.now() + 750

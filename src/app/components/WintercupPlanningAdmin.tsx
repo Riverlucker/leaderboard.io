@@ -1,0 +1,12 @@
+"use client"
+import { useState } from "react"
+import { useRouter } from "next/navigation"
+import { drawWintercup, runWintercupScheduler } from "@/app/actions/wintercup-registration"
+export function WintercupPlanningAdmin({drawn, registered, confirmed}: {drawn: boolean; registered: number; confirmed: number}) {
+  const router = useRouter(), [busy, setBusy] = useState(false), [message, setMessage] = useState("")
+  async function run(draw: boolean) {
+    setBusy(true);setMessage("")
+    try {const result = draw ? await drawWintercup() : await runWintercupScheduler();if (!result.success) throw new Error(result.error);if ("scheduled" in result) setMessage(`${result.scheduled} Partien neu terminiert, ${result.remaining} noch offen.${result.searchLimited ? " Suchbudget erreicht; beste gefundene Lösung gespeichert." : ""}`);else setMessage(`Auslosung mit ${result.participants} Spielern gespeichert. Veröffentlichung am 10.01.${result.planning ? ` ${result.planning.scheduled} Partien terminiert, ${result.planning.remaining} offen.` : " Die Terminierung startet, sobald alle ihre Verfügbarkeit bestätigt haben."}`);router.refresh()} catch (e) {setMessage(e instanceof Error ? e.message : "Aktion fehlgeschlagen.")} finally {setBusy(false)}
+  }
+  return <section className="mb-6 rounded-2xl border border-emerald-200 bg-white/90 p-5 space-y-3"><h2 className="font-black text-xl">Anmeldung & Terminplanung 26/27</h2><p className="text-sm">{registered} / 24 angemeldet · {confirmed} Verfügbarkeiten bestätigt · {drawn ? "Echte Auslosung gespeichert" : "Aktuell Dummy-Paarungen"}</p><p className="text-xs text-slate-600">Echte Auslosung am 08.01., nach Anmeldeschluss. Vier Dreier-Partien pro Spieler, keine doppelten Gegner. Teilnehmerzahl muss durch drei teilbar sein. Automatische Planung beginnt, sobald alle mindestens acht Termine bestätigt haben. Bereits gebuchte Partien bleiben bestehen; offene Partien können erneut geplant werden.</p><div className="flex flex-wrap gap-3"><button disabled={busy || drawn} onClick={() => run(true)} className="rounded-xl bg-emerald-700 p-3 text-sm font-bold text-white disabled:opacity-40">Echte Paarungen auslosen</button><button disabled={busy || !drawn} onClick={() => run(false)} className="rounded-xl border border-emerald-300 p-3 text-sm font-bold disabled:opacity-40">Offene Partien automatisch terminieren</button></div>{message && <p role="status" className="text-sm text-emerald-900">{message}</p>}</section>
+}

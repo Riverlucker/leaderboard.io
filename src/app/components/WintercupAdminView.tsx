@@ -188,7 +188,7 @@ export function WintercupAdminView({ competition, session }: WintercupAdminViewP
     }
   }
 
-  const handleResetScores = async (target: 'ALL' | 'R1' | 'R2' | 'R3' | 'ZW' | 'PLAYOFFS', label: string) => {
+  const handleResetScores = async (target: 'ALL' | 'R1' | 'R2' | 'R3' | 'R4' | 'ZW' | 'PLAYOFFS', label: string) => {
     if (!window.confirm(`Möchtest du wirklich ${label}? Diese Aktion löscht alle Punkte und Match-Ergebnisse im gewählten Bereich.`)) return
 
     setIsSaving(true)
@@ -770,6 +770,7 @@ export function WintercupAdminView({ competition, session }: WintercupAdminViewP
               >
                 Vorrunde 3 löschen
               </button>
+              {clConfig.vorrundenCount >= 4 && <button type="button" onClick={() => handleResetScores('R4', 'Vorrunde 4')} disabled={isSaving} className="px-3.5 py-2 bg-white hover:bg-red-100 text-red-700 border border-red-300 rounded-xl text-xs font-bold disabled:opacity-50">Vorrunde 4 löschen</button>}
 
               <button
                 type="button"

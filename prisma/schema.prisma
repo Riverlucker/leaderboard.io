@@ -104,6 +104,7 @@ model Competition {
   rounds         Round[]
   teams          Team[]
   participants   Participant[]
+  admissions     CompetitionAdmission[]
   auditLogs      AuditLog[]
   extraLeaderboards String[]
   shortTrackLimit   Int?
@@ -133,6 +134,9 @@ model Participant {
 
   compHandicap  Float?
   dummyName     String?
+  availabilitySubmittedAt DateTime?
+  availability Availability[]
+  admission CompetitionAdmission?
   isOutOfCompetition Boolean @default(false)
   stars         Int?    @default(0)
 
@@ -141,6 +145,26 @@ model Participant {
   matchPlayers  MatchPlayer[]
   manualHandicaps ManualCourseHandicap[]
   manualRoundHandicaps ManualRoundHandicap[]
+}
+
+model CompetitionAdmission {
+  tokenHash String @id
+  competitionId String
+  competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
+  participantId String @unique
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  usedAt DateTime?
+  @@index([competitionId])
+}
+
+model Availability {
+  id String @id @default(cuid())
+  participantId String
+  participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  startsAt DateTime
+  @@unique([participantId, startsAt])
 }
 
 model Round {

@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { X, Calendar, Clock, Save, Loader2, AlertCircle } from "lucide-react"
 import { saveWintercupMatchSchedule } from "@/app/actions/wintercup"
 import { getClConfig } from "@/lib/clFormat"
+import { WINTERCUP_SLUG, assertWintercupSlot, viennaInput } from "@/lib/wintercup-planning"
 
 interface WintercupScheduleModalProps {
   match: any
@@ -37,12 +38,14 @@ export function WintercupScheduleModal({
   
   const formatDateVal = (d: Date) => {
     if (isNaN(d.getTime())) return minDate
+    if (competition.uniqueSlug === WINTERCUP_SLUG) return new Date(+d + 3600000).toISOString().slice(0, 10)
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
   }
 
   const formatTimeVal = (d: Date) => {
     if (isNaN(d.getTime())) return "12:00"
+    if (competition.uniqueSlug === WINTERCUP_SLUG) return new Date(+d + 3600000).toISOString().slice(11, 16)
     const pad = (n: number) => String(n).padStart(2, '0')
     return `${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
@@ -65,7 +68,7 @@ export function WintercupScheduleModal({
         return
       }
 
-      const isoCombined = `${dateStr}T${timeStr}:00.000Z`
+      const isoCombined = competition.uniqueSlug === WINTERCUP_SLUG ? viennaInput(`${dateStr}T${timeStr}`).toISOString() : `${dateStr}T${timeStr}:00.000Z`
       const userName = session?.user?.name || session?.user?.email || "Admin"
       const userId = session?.user?.id || "admin"
 
@@ -91,6 +94,13 @@ export function WintercupScheduleModal({
   // Helper to check if a specific time option on dateStr is blocked by Admin or Match collision
   const getTimeOptionStatus = (time: string) => {
     if (!dateStr) return { isBlocked: false, label: `${time} Uhr` }
+    if (competition.uniqueSlug === WINTERCUP_SLUG) {
+      try {
+        const booked = competition.rounds.flatMap((r: {matches: {id: string; scheduledDate?: string | Date | null}[]}) => r.matches).filter((m: {id: string; scheduledDate?: string | Date | null}) => m.id !== match.id && m.scheduledDate).map((m: {scheduledDate: string | Date}) => +new Date(m.scheduledDate))
+        assertWintercupSlot(viennaInput(`${dateStr}T${time}`), round.name, booked)
+        return {isBlocked: false, label: `${time} Uhr (Wien)`}
+      } catch {return {isBlocked: true, label: `${time} Uhr (gesperrt/belegt)`}}
+    }
 
     const [h, m] = time.split(":").map(Number)
     const reqStartMin = h * 60 + m

@@ -5,6 +5,7 @@ import { CompetitionClientView } from "./CompetitionClientView"
 import { publicUserSelect, adminUserSelect, publicScoreSelect } from "@/lib/user-data"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import { WINTERCUP_SLUG, PRELIM_START } from "@/lib/wintercup-planning"
 
 interface HomeProps {
   searchParams: Promise<{ comp?: string }>
@@ -87,7 +88,13 @@ export default async function Home({ searchParams }: HomeProps) {
     })
 
     if (competition) {
-      const finalCompetition = competition
+      let wintercupPairingsPending = false
+      if (competition.uniqueSlug === WINTERCUP_SLUG && new Date() < PRELIM_START) {
+        try { wintercupPairingsPending = !!JSON.parse(competition.cssConfig || "{}").wintercupDrawnAt } catch {}
+      }
+      // Publication is enforced before serialization, including the React payload.
+      const finalCompetition = {...competition, wintercupPairingsPending,
+        rounds: wintercupPairingsPending ? competition.rounds.map(r => ({...r, matches: r.matches.map(m => ({...m, matchPlayers: []}))})) : competition.rounds}
 
       let courses: any[] = []
       let users: any[] = []

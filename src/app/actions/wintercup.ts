@@ -4,6 +4,7 @@ import prisma from "@/lib/prisma"
 import { assertCompetitionWritable } from "@/lib/competition-status"
 import { atomic } from "@/lib/transaction"
 import { requireAdmin, assertCompetitionOpen, requireMatchScorer, assertParticipantCompetition, assertMatchCompetition } from "@/lib/access"
+import { WINTERCUP_SLUG, assertWintercupSlot, commonWintercupSlots } from "@/lib/wintercup-planning"
 
 
 import { revalidatePath } from "next/cache"
@@ -279,6 +280,22 @@ export async function saveWintercupMatchSchedule(input: ScheduleMatchInput) {
 
   const comp = targetMatch.round.competition
   const clConfig = getClConfig(comp)
+  if (comp.uniqueSlug === WINTERCUP_SLUG) {
+    const config = JSON.parse(comp.cssConfig || "{}") as Record<string, unknown>
+    if (!config.wintercupDrawnAt) throw new Error("Dummy-Partien können nicht terminiert werden. Bitte die echte Auslosung abwarten.")
+    const start = new Date(scheduledDateISO)
+    const booked = await prisma.match.findMany({where: {round: {competitionId: compId}, id: {not: matchId}, scheduledDate: {not: null}}, select: {scheduledDate: true}})
+    assertWintercupSlot(start, targetMatch.round.name, booked.map(m => +m.scheduledDate!))
+    if (targetMatch.round.name.startsWith("Vorrunde")) {
+      const players = await prisma.participant.findMany({where: {id: {in: verifiedMatch.matchPlayers.map(p => p.participantId)}}, include: {availability: true}})
+      const shared = commonWintercupSlots(players.map(p => p.id), Object.fromEntries(players.map(p => [p.id, p.availability.map(a => +a.startsAt)])))
+      if (!shared.includes(+start)) throw new Error("Für diesen Termin liegt keine gemeinsame 3-Stunden-Verfügbarkeit aller Spieler vor.")
+    }
+    await prisma.match.update({where: {id: matchId}, data: {scheduledDate: start}})
+    await prisma.auditLog.create({data: {competitionId: compId, action: "MATCH_SCHEDULE", details: `Wintercup: ${start.toISOString()}, 3 Stunden (Europe/Vienna)`, userId: actor.id, userName: actor.name}})
+    safeRevalidatePath("/")
+    return {success: true}
+  }
 
   if (!clConfig.hasScheduling) {
     throw new Error("Terminierung ist für diese Competition nicht aktiviert.")
@@ -540,14 +557,14 @@ export async function deleteWintercupMatchScore(input: DeleteMatchScoreInput) {
 
 export async function resetWintercupScores(
   compId: string,
-  target: 'ALL' | 'R1' | 'R2' | 'R3' | 'ZW' | 'PLAYOFFS',
+  target: 'ALL' | 'R1' | 'R2' | 'R3' | 'R4' | 'ZW' | 'PLAYOFFS',
   enteredByUserId: string,
   enteredByUserName: string
 ) {
   const actor = await requireAdmin()
   return atomic(async prisma => {
   await assertCompetitionOpen(compId, prisma)
-  if (!["ALL", "R1", "R2", "R3", "ZW", "PLAYOFFS"].includes(target)) throw new Error("Ungültiger Resetbereich.")
+  if (!["ALL", "R1", "R2", "R3", "R4", "ZW", "PLAYOFFS"].includes(target)) throw new Error("Ungültiger Resetbereich.")
 
 
   const enteredByUserId = actor.id
@@ -569,6 +586,8 @@ export async function resetWintercupScores(
     roundIdsToDelete = comp.rounds.filter(r => r.name === "Vorrunde 2").map(r => r.id)
   } else if (target === 'R3') {
     roundIdsToDelete = comp.rounds.filter(r => r.name === "Vorrunde 3").map(r => r.id)
+  } else if (target === 'R4') {
+    roundIdsToDelete = comp.rounds.filter(r => r.name === "Vorrunde 4").map(r => r.id)
   } else if (target === 'ZW') {
     roundIdsToDelete = comp.rounds.filter(r => r.name === "Zwischenrunde").map(r => r.id)
   } else if (target === 'PLAYOFFS') {
@@ -631,6 +650,7 @@ export async function seedClFormatCompetition(compId: string): Promise<{ success
     }
 
     assertCompetitionWritable(comp)
+    if (comp.uniqueSlug === WINTERCUP_SLUG) return {success: false, error: "Für Wintercup 26/27 bitte die echte Auslosung unter Anmeldung & Terminplanung verwenden."}
     const config = getClConfig(comp)
     const participantIds = comp.participants.map(p => p.id)
 

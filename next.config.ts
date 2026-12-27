@@ -15,7 +15,7 @@ const buildTime = `${getPart("day")}${getPart("month")}_${getPart("hour")}${getP
 
 const nextConfig: NextConfig = {
   async headers() {
-    return [{source:"/profile/:path*",headers:[{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Robots-Tag",value:"noindex, nofollow"}]}];
+    return ["/profile/:path*", "/wintercup/join"].map(source => ({source,headers:[{key:"Referrer-Policy",value:"no-referrer"},{key:"X-Robots-Tag",value:"noindex, nofollow"}]}));
   },
   env: {
     NEXT_PUBLIC_BUILD_TIME: buildTime,

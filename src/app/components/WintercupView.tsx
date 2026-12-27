@@ -13,7 +13,11 @@ import { WintercupScheduleModal } from "./WintercupScheduleModal"
 import { WintercupAdminView } from "./WintercupAdminView"
 import { ContextMenu, ContextMenuOption } from "./ContextMenu"
 import { PlayerProfileModal } from "./PlayerProfileModal"
-import { PlayerAvatar } from "./PlayerAvatar"
+import { WintercupPlayerIdentity } from "./WintercupPlayerIdentity"
+import { WintercupAgenda } from "./WintercupAgenda"
+import { WintercupAvailability } from "./WintercupAvailability"
+import { WintercupPlanningAdmin } from "./WintercupPlanningAdmin"
+import { WINTERCUP_SLUG, isDummyPlayer } from "@/lib/wintercup-planning"
 import { getClConfig, isRoundPairingsAnonymized, getQualificationStructure } from "@/lib/clFormat"
 
 interface WintercupViewProps {
@@ -22,6 +26,9 @@ interface WintercupViewProps {
 }
 
 export function WintercupView({ competition, session }: WintercupViewProps) {
+  const isWintercup27 = competition.uniqueSlug === WINTERCUP_SLUG
+  let actualDraw = false
+  try { actualDraw = !!JSON.parse(competition.cssConfig || "{}").wintercupDrawnAt } catch {}
   const clConfig = getClConfig(competition)
   const qual = getQualificationStructure(clConfig)
   const router = useRouter()
@@ -35,7 +42,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
   } catch (_) {}
 
   // Active top tab: Leaderboard | Details | Admin
-  const [activeTab, setActiveTab] = useState<'leaderboard' | 'details' | 'admin'>('leaderboard')
+  const [activeTab, setActiveTab] = useState<'leaderboard' | 'details' | 'admin' | 'agenda' | 'availability'>('leaderboard')
 
   // Filter State (matching screenshot dropdowns)
   const [selectedRoundFilter, setSelectedRoundFilter] = useState<string>("R1") // R1, R2, R3, ZW, PLAYOFFS, TOTAL
@@ -94,7 +101,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
       const tabParam = sp.get("tab")
       if (rParam) setSelectedRoundFilter(rParam)
       if (tParam) setSelectedLeaderboardType(tParam)
-      if (tabParam === 'details' || tabParam === 'admin') setActiveTab(tabParam)
+      if (tabParam === 'details' || tabParam === 'admin' || tabParam === 'agenda' || tabParam === 'availability') setActiveTab(tabParam)
     }
   }, [])
 
@@ -249,27 +256,27 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
     if (rZwischen?.matches) {
       rZwischen.matches.forEach((m: any, idx: number) => {
-        list.push({ ...m, targetRound: rZwischen, roundLabel: "Zwischenrunde", roundOrder: 4, originalIdx: idx, matchKind: "ZWISCHENRUNDE" })
+        list.push({ ...m, targetRound: rZwischen, roundLabel: "Zwischenrunde", roundOrder: vorrundeRounds.length + 1, originalIdx: idx, matchKind: "ZWISCHENRUNDE" })
       })
     }
     if (rAF?.matches) {
       rAF.matches.forEach((m: any, idx: number) => {
-        list.push({ ...m, targetRound: rAF, roundLabel: "Achtelfinale", roundOrder: 4.5, originalIdx: idx, matchKind: "AF" })
+        list.push({ ...m, targetRound: rAF, roundLabel: "Achtelfinale", roundOrder: vorrundeRounds.length + 1.5, originalIdx: idx, matchKind: "AF" })
       })
     }
     if (rVF?.matches) {
       rVF.matches.forEach((m: any, idx: number) => {
-        list.push({ ...m, targetRound: rVF, roundLabel: "Viertelfinale", roundOrder: 5, originalIdx: idx, matchKind: "VF" })
+        list.push({ ...m, targetRound: rVF, roundLabel: "Viertelfinale", roundOrder: vorrundeRounds.length + 2, originalIdx: idx, matchKind: "VF" })
       })
     }
     if (rHF?.matches) {
       rHF.matches.forEach((m: any, idx: number) => {
-        list.push({ ...m, targetRound: rHF, roundLabel: "Halbfinale", roundOrder: 6, originalIdx: idx, matchKind: "HF" })
+        list.push({ ...m, targetRound: rHF, roundLabel: "Halbfinale", roundOrder: vorrundeRounds.length + 3, originalIdx: idx, matchKind: "HF" })
       })
     }
     if (rFin?.matches) {
       rFin.matches.forEach((m: any, idx: number) => {
-        list.push({ ...m, targetRound: rFin, roundLabel: "Finale", roundOrder: 7, originalIdx: idx, matchKind: "FIN" })
+        list.push({ ...m, targetRound: rFin, roundLabel: "Finale", roundOrder: vorrundeRounds.length + 4, originalIdx: idx, matchKind: "FIN" })
       })
     }
 
@@ -567,6 +574,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
   // Permission Checker
   const canUserEditMatch = (match: any) => {
+    if (isWintercup27 && (!actualDraw || competition.wintercupPairingsPending)) return false
     if (!session?.user) return false
     const role = session.user.role
     if (role === "ADMIN" || role === "SUPER_ADMIN") return true
@@ -600,6 +608,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
     if (!dISO) return ""
     const date = new Date(dISO)
     if (isNaN(date.getTime())) return ""
+    if (isWintercup27) return date.toLocaleString("de-AT", {timeZone: "Europe/Vienna", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})
     const days = ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"]
     const dayName = days[date.getDay()]
     const pad = (n: number) => String(n).padStart(2, '0')
@@ -642,10 +651,10 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
     >
       {/* 1. TOP HEADER */}
       <header className="border-b border-slate-250 bg-white/45 backdrop-blur-md sticky top-0 z-40 px-4 py-2.5 md:py-4 shadow-sm flex justify-between items-center h-12 md:h-16">
-        <div className="space-y-0.5">
+        <div className="space-y-0.5 min-w-0">
           <div className="text-[10px] uppercase font-bold tracking-widest text-slate-500">Leaderboard.sc</div>
           <h1 className="text-sm md:text-xl font-black text-slate-900 flex items-center gap-1.5">
-            <span style={{ color: primaryColor }}>{competition.name}</span>
+            <span className="truncate" style={{ color: primaryColor }}>{competition.name}</span>
             <span className="text-[9px] bg-slate-100 border border-slate-200 text-slate-600 px-1.5 py-0.5 rounded font-mono uppercase tracking-wider">
               CL-Format
             </span>
@@ -653,7 +662,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
         </div>
 
         {/* Center: Build Timestamp */}
-        <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/70 border border-slate-300/80 text-[10px] font-mono text-slate-600 font-semibold shadow-xs">
+        <div className="hidden sm:flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-200/70 border border-slate-300/80 text-[10px] font-mono text-slate-600 font-semibold shadow-xs">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
           <span className="whitespace-nowrap">Build: {process.env.NEXT_PUBLIC_BUILD_TIME || "Live"}</span>
         </div>
@@ -695,7 +704,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
       {/* 2. TABS BAR: Leaderboard | Details | Admin (Admin ONLY if admin logged in) */}
       <div className="bg-white/35 backdrop-blur-md border-b border-slate-200 sticky top-12 md:top-16 z-30 flex justify-center shadow-sm h-10 md:h-14">
-        <div className="flex w-full max-w-7xl px-4 h-full">
+        <div className="flex w-full max-w-7xl px-1 sm:px-4 h-full overflow-x-auto">
           <button
             onClick={() => setActiveTab('leaderboard')}
             className={`flex-1 py-2 md:py-4 text-center text-xs md:text-sm font-bold border-b-2 transition-all flex items-center justify-center space-x-1.5 md:space-x-2 ${
@@ -709,6 +718,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
             <span>Leaderboard</span>
           </button>
 
+          {isWintercup27 && <>{(['agenda', 'availability'] as const).map(tab => <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 shrink-0 whitespace-nowrap px-2 py-2 text-xs md:text-sm font-bold border-b-2 ${activeTab === tab ? 'border-emerald-500 bg-emerald-500/20 text-emerald-700' : 'border-transparent text-slate-700'}`}><Calendar size={14} className="hidden sm:inline mr-1" />{tab === 'agenda' ? 'Agenda' : 'Verfügbarkeit'}</button>)}</>}
           <button
             onClick={() => setActiveTab('details')}
             className={`flex-1 py-2 md:py-4 text-center text-xs md:text-sm font-bold border-b-2 transition-all flex items-center justify-center space-x-1.5 md:space-x-2 ${
@@ -741,20 +751,24 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
       {/* 3. MAIN CONTENT AREA */}
       <main className="flex-1 w-full max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+        {isWintercup27 && activeTab === 'agenda' && <WintercupAgenda />}
+        {isWintercup27 && activeTab === 'availability' && <WintercupAvailability loggedIn={!!session?.user} />}
 
         {activeTab === 'leaderboard' && (
           <div className="space-y-6">
+            {isWintercup27 && !actualDraw && <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950"><strong>Dummy-Paarungen</strong><p className="mt-1">Dies sind vorläufige Beispiel-Paarungen. Die echten Paarungen werden am 08.01. ausgelost und am 10.01.2027 veröffentlicht.</p></div>}
+            {isWintercup27 && competition.wintercupPairingsPending && <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950"><strong>Auslosung abgeschlossen</strong><p className="mt-1">Die echten Paarungen werden am 10.01.2027 veröffentlicht.</p></div>}
             {/* Filter Controls Bar (Exact layout from user screenshot) */}
             <div className="flex flex-col sm:flex-row gap-4 justify-between sm:items-center bg-white/35 backdrop-blur-sm border border-slate-200 p-4 rounded-2xl shadow-sm">
               {/* Left: Dropdowns */}
-              <div className="flex flex-wrap items-center gap-4">
+              <div className="flex w-full min-w-0 flex-col gap-4 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
                 {/* VIEW ROUND Dropdown */}
-                <div className="flex items-center space-x-3">
+                <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <span className="text-xs font-black text-slate-800 uppercase tracking-wider">VIEW ROUND</span>
                   <select
                     value={selectedRoundFilter}
                     onChange={(e) => setSelectedRoundFilter(e.target.value)}
-                    className="bg-emerald-50 border-2 border-emerald-300 rounded-lg px-3 py-1.5 text-sm font-black text-emerald-850 focus:ring-emerald-500 focus:outline-none cursor-pointer shadow-sm transition-all"
+                    className="min-w-0 w-full sm:w-auto bg-emerald-50 border-2 border-emerald-300 rounded-lg px-3 py-1.5 text-sm font-black text-emerald-850 focus:ring-emerald-500 focus:outline-none cursor-pointer shadow-sm transition-all"
                   >
                     <option value="TOTAL">All Rounds (Vorrunde Leaderboard)</option>
                     {vorrundeRounds.map((r: any, idx: number) => (
@@ -772,12 +786,12 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                 </div>
 
                 {/* LEADERBOARD / VIEW Dropdown */}
-                <div className="flex items-center space-x-3">
+                <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <span className="text-xs font-black text-slate-800 uppercase tracking-wider">LEADERBOARD</span>
                   <select
                     value={selectedLeaderboardType}
                     onChange={(e) => setSelectedLeaderboardType(e.target.value)}
-                    className="bg-emerald-50 border-2 border-emerald-300 rounded-lg px-3 py-1.5 text-sm font-black text-emerald-850 focus:ring-emerald-500 focus:outline-none cursor-pointer shadow-sm transition-all"
+                    className="min-w-0 w-full sm:w-auto bg-emerald-50 border-2 border-emerald-300 rounded-lg px-3 py-1.5 text-sm font-black text-emerald-850 focus:ring-emerald-500 focus:outline-none cursor-pointer shadow-sm transition-all"
                   >
                     <option value="PAIRINGS">Pairings (Partien & Auslosung)</option>
                     {(selectedRoundFilter.startsWith("R") || selectedRoundFilter === "TOTAL") && (
@@ -823,7 +837,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                 {/* ALL ROUNDS PAIRINGS (TOTAL) */}
                 {selectedRoundFilter === "TOTAL" && (
                   <div className="space-y-4">
-                    {isRoundPairingsAnonymized(activeRound?.name || "", clConfig) && (
+                    {!isWintercup27 && isRoundPairingsAnonymized(activeRound?.name || "", clConfig) && (
                       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex items-center space-x-3 text-amber-900 text-xs font-semibold shadow-xs">
                         <EyeOff size={18} className="text-amber-600 shrink-0" />
                         <div>
@@ -932,7 +946,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                   const p = item.player
                                   const s = item.score
                                   const pName = isAnonymized ? `Spieler ${pIdx + 1}` : (p.dummyName || p.user?.name || `Player ${pIdx + 1}`)
-                                  const hcp = isAnonymized ? "—" : (p.compHandicap !== null && p.compHandicap !== undefined ? p.compHandicap : (pIdx + 1))
+
 
                                   return (
                                     <div 
@@ -944,15 +958,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                       }`}
                                       title={!isAnonymized ? `Profil von ${pName} anzeigen` : undefined}
                                     >
-                                      <div className="flex items-center space-x-2">
-                                        {competition.showProfilePicture && !isAnonymized && (
-                                          <PlayerAvatar participant={p} />
-                                        )}
-                                        <span className="font-extrabold text-sm text-slate-900">{pName}</span>
-                                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded">
-                                          Hcp {hcp}
-                                        </span>
-                                      </div>
+                                      <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} />}</div>
                                       
                                       {isAnonymized ? (
                                         <span className="text-xs text-slate-400 font-mono">—</span>
@@ -1096,14 +1102,14 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                   <span className="text-[10px] uppercase font-bold text-slate-500 block">
                                     {match.matchKind === "ZWISCHENRUNDE" ? `Rang ${(seed as any).p1Rank}` : "Partei 1"}
                                   </span>
-                                  <span className="font-extrabold text-sm">{p1Name}</span>
+                                  <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} /> : p1Name}</span>
                                 </div>
 
                                 <div className={`p-3 rounded-xl border ${winnerId === p2Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                   <span className="text-[10px] uppercase font-bold text-slate-500 block">
                                     {match.matchKind === "ZWISCHENRUNDE" ? `Rang ${(seed as any).p2Rank}` : "Partei 2"}
                                   </span>
-                                  <span className="font-extrabold text-sm">{p2Name}</span>
+                                  <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} /> : p2Name}</span>
                                 </div>
                               </div>
 
@@ -1268,7 +1274,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                 const p = item.player
                                 const s = item.score
                                 const pName = isAnonymized ? `Spieler ${pIdx + 1}` : (p.dummyName || p.user?.name || `Player ${pIdx + 1}`)
-                                const hcp = isAnonymized ? "—" : (p.compHandicap !== null && p.compHandicap !== undefined ? p.compHandicap : (pIdx + 1))
+
 
                                 return (
                                   <div 
@@ -1280,15 +1286,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                     }`}
                                     title={!isAnonymized ? `Profil von ${pName} anzeigen` : undefined}
                                   >
-                                    <div className="flex items-center space-x-2">
-                                      {competition.showProfilePicture && !isAnonymized && (
-                                        <PlayerAvatar participant={p} />
-                                      )}
-                                      <span className="font-extrabold text-sm text-slate-900">{pName}</span>
-                                      <span className="text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded">
-                                        Hcp {hcp}
-                                      </span>
-                                    </div>
+                                    <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} />}</div>
                                     
                                     {isAnonymized ? (
                                       <span className="text-xs text-slate-400 font-mono">—</span>
@@ -1452,12 +1450,12 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                             <div className="grid grid-cols-2 gap-3 items-center text-center">
                               <div className={`p-3 rounded-xl border ${winnerId === p1Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                 <span className="text-[10px] uppercase font-bold text-slate-500 block">Rang {seed.p1Rank}</span>
-                                <span className="font-extrabold text-sm">{p1Name}</span>
+                                <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} /> : p1Name}</span>
                               </div>
 
                               <div className={`p-3 rounded-xl border ${winnerId === p2Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                 <span className="text-[10px] uppercase font-bold text-slate-500 block">Rang {seed.p2Rank}</span>
-                                <span className="font-extrabold text-sm">{p2Name}</span>
+                                <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} /> : p2Name}</span>
                               </div>
                             </div>
 
@@ -1895,7 +1893,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                 className="py-3.5 px-4 font-extrabold text-slate-900 hover:text-emerald-700 cursor-pointer transition-colors"
                                 title="Show player profile"
                               >
-                                {row.name}
+                                <WintercupPlayerIdentity participant={row.participant} honors={isWintercup27} />
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-slate-600">
@@ -1951,9 +1949,9 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-slate-700">
               <div className="space-y-3">
-                <h4 className="font-extrabold text-emerald-700 text-xs uppercase tracking-wider">Vorrunde (Spieltage 1–3)</h4>
+                <h4 className="font-extrabold text-emerald-700 text-xs uppercase tracking-wider">Vorrunde ({clConfig.vorrundenCount} Partien pro Spieler)</h4>
                 <ul className="space-y-2 list-disc list-inside text-xs leading-relaxed text-slate-600">
-                  <li>3 Vorrunden-Partien à 3 Spieler (Adamstal, Schladming, Altentann).</li>
+                  <li>{clConfig.vorrundenCount} Vorrunden-Partien à 3 Spieler. {isWintercup27 && "Jeder Spieler trifft acht unterschiedliche Gegner; die Handicaps werden bei der Auslosung ausgeglichen."}</li>
                   <li>Alle Spieler spielen mit ihrem exakten Handicap (kein Course Handicap Abzug indoor).</li>
                   <li>Netto Stableford (NP) & Brutto Stableford (BP) Punkte pro Partie.</li>
                   <li>Matchpunkte: 1. Platz = 4 Pkt, 2. Platz = 2 Pkt, 3. Platz = 0 Pkt (Teilung bei Punktegleichstand).</li>
@@ -1976,7 +1974,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
 
         {/* --- ADMIN TAB --- */}
         {activeTab === 'admin' && isAdminUser && (
-          <WintercupAdminView competition={competition} session={session} />
+          <div>{isWintercup27 && <WintercupPlanningAdmin drawn={actualDraw} registered={participants.filter((p: {dummyName?: string | null; user?: {name?: string | null} | null}) => !isDummyPlayer(p)).length} confirmed={participants.filter((p: {availabilitySubmittedAt?: string | Date | null}) => !!p.availabilitySubmittedAt).length} />}<WintercupAdminView competition={competition} session={session} /></div>
         )}
 
       </main>

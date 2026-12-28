@@ -47,9 +47,15 @@ describe("Verfügbarkeitsblöcke", () => {
   })
 })
 it("berechnet die angeforderten Simulator-Handicaps exakt und ordnet die Plätze wiederholt zu", () => {
-  expect([0, 5, 10, 20, 30].map(simulatorHandicap)).toEqual([-1, 2.75, 6.5, 14, 21.5])
+  expect([0, 5, 10, 20, 30].map(simulatorHandicap)).toEqual([-1, 3, 7, 14, 22])
   for (const [i, stage] of ["Zwischenrunde", "Viertelfinale", "Halbfinale", "Finale"].entries()) expect(wintercupCourseForRound(stage)).toBe(WINTERCUP_COURSES[i])
   expect(WINTERCUP_COURSES.map(c => [c.yellow, c.red])).toEqual([[5582, 4807], [5533, 4780], [5670, 4587], [5830, 4861]])
+})
+it("rundet Simulator-Handicaps kaufmännisch, auch bei negativen halben Schlägen", () => {
+  expect(simulatorHandicap(2)).toBe(1)
+  expect(simulatorHandicap(-2)).toBe(-3)
+  expect(simulatorHandicap(1.5)).toBe(0)
+  expect(Object.is(simulatorHandicap(1), -0)).toBe(false)
 })
 
 describe("Auslosung", () => {

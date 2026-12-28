@@ -18,7 +18,7 @@ At 24 players, four appearances in groups of three require 32 flights. There are
 
 The 23 admission codes reserve existing dummy Participant rows. Only hashes are stored in `CompetitionAdmission`; plaintext links are delivered privately and must not be committed. A GET or link preview never consumes a code. The explicit join confirmation, conditional token claim, account/profile update and dummy conversion share a serializable transaction. Existing participants cannot consume another invitation.
 
-New users choose a password; existing users log in before confirming. Email changes for an existing account require its current password. Photos are resized and reencoded server-side. Forgotten passwords direct players to Christoph. Historical honors use the existing account IDs, not user-editable names.
+New users choose a password; existing users with a password log in before confirming. An administrator may bind an invitation to an existing ordinary player account. If that account has no password, the bound link opens its profile and lets its intended recipient set the first password and join atomically, retaining the user ID and all historical participation. A generic invitation cannot claim an existing account by typing its email. Conditional password initialization prevents overwriting an existing or concurrently set password; older profile-recovery links and sessions are invalidated. Privileged accounts cannot use anonymous first-password setup. Email changes for an authenticated account require its current password. Photos are resized and reencoded server-side. Forgotten passwords direct players to Christoph. Historical honors use the existing account IDs, not user-editable names.
 
 ## Draw and publication
 
@@ -36,7 +36,7 @@ Participant-owned availability is fetched only after authentication. The public 
 
 ## Database and verification
 
-Migration `20261226160000_wintercup_admission` adds registration; `20261227190000_availability_blocks` adds block end times and preserves existing proposals as three-hour windows. Backup/restore supports schema version 11. Tests cover token reuse/concurrent claims, existing/new account admission, registration deadlines, blackout boundaries, full-block collision handling, shared windows, and distinct opponents for all supported group sizes. Other competitions and their scores are not changed by the operational Wintercup setup.
+Migration `20261226160000_wintercup_admission` adds registration; `20261227190000_availability_blocks` adds block end times and preserves existing proposals as three-hour windows; `20261228090000_bound_admission_accounts` adds optional recipient-account binding. Backup/restore supports schema version 12. Tests cover token reuse/concurrent claims, existing/new account admission, first-password setup and its authorization boundaries, registration deadlines, blackout boundaries, full-block collision handling, shared windows, and distinct opponents for all supported group sizes. Other competitions and their scores are not changed by the operational Wintercup setup.
 
 ## Courses and simulator
 

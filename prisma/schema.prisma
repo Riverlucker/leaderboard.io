@@ -23,6 +23,7 @@ model User {
   password      String?
   sessionVersion Int @default(0)
   profileInvitations ProfileInvitation[]
+  competitionAdmissions CompetitionAdmission[] @relation("AdmissionAccount")
 
   handicap      Float?
   homeCourse    String?
@@ -153,10 +154,13 @@ model CompetitionAdmission {
   competition Competition @relation(fields: [competitionId], references: [id], onDelete: Cascade)
   participantId String @unique
   participant Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  claimUserId String?
+  claimUser User? @relation("AdmissionAccount", fields: [claimUserId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
   expiresAt DateTime
   usedAt DateTime?
   @@index([competitionId])
+  @@index([claimUserId])
 }
 
 model Availability {

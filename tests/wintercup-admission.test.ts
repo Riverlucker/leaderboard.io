@@ -4,7 +4,8 @@ const mock = vi.hoisted(() => ({
   db: {
     competitionAdmission: {findUnique: vi.fn(), updateMany: vi.fn()},
     participant: {findFirst: vi.fn(), count: vi.fn(), update: vi.fn()},
-    user: {findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn()},
+    user: {findFirst: vi.fn(), findUniqueOrThrow: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn()},
+    profileInvitation: {updateMany: vi.fn()},
     auditLog: {create: vi.fn()},
     availability: {findMany: vi.fn(), deleteMany: vi.fn(), createMany: vi.fn()},
     match: {findMany: vi.fn()},
@@ -27,6 +28,7 @@ beforeEach(() => {
   mock.db.competitionAdmission.updateMany.mockResolvedValue({count: 1})
   mock.db.user.findFirst.mockResolvedValue({id: "existing-user"})
   mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", email: "player@example.com"})
+  mock.db.user.updateMany.mockResolvedValue({count: 1})
   mock.db.participant.findFirst.mockResolvedValue(null)
   mock.db.participant.count.mockResolvedValue(24)
 })
@@ -68,8 +70,63 @@ it("legt bei Neuanmeldung ein gewöhnliches Konto an und ordnet denselben reserv
   expect(mock.db.participant.update).toHaveBeenCalledWith({where: {id: "dummy-slot"}, data: {userId: "new-user", dummyName: null, compHandicap: 12.4}})
 })
 it("leitet vorhandene E-Mail-Konten in den Login-Pfad und verbraucht keinen Link", async () => {
-  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false, error: expect.stringContaining("Login")})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false, error: expect.stringContaining("einloggen")})
   expect(mock.db.user.create).not.toHaveBeenCalled()
+  expect(mock.db.competitionAdmission.updateMany).not.toHaveBeenCalled()
+})
+it("setzt mit kontogebundener Einladung das erste Passwort und erhält die bestehende Benutzer-ID", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", email: input.email, role: "USER", password: null})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: true})
+  expect(mock.db.user.create).not.toHaveBeenCalled()
+  expect(mock.db.user.updateMany).toHaveBeenCalledWith(expect.objectContaining({where: {id: "existing-user", role: "USER", OR: [{password: null}, {password: ""}]}, data: expect.objectContaining({password: "hashed-password", sessionVersion: {increment: 1}})}))
+  expect(mock.db.profileInvitation.updateMany).toHaveBeenCalled()
+  expect(mock.db.participant.update).toHaveBeenCalledWith({where: {id: "dummy-slot"}, data: {userId: "existing-user", dummyName: null, compHandicap: 12.4}})
+})
+it("überschreibt bei einer kontogebundenen Einladung niemals ein vorhandenes Passwort", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "USER", password: "existing-hash"})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.db.user.updateMany).not.toHaveBeenCalled()
+  expect(mock.db.competitionAdmission.updateMany).not.toHaveBeenCalled()
+})
+it("erkennt ein inzwischen gesetztes Passwort und rollt den gesamten Beitritt zurück", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "USER", password: null})
+  mock.db.user.updateMany.mockResolvedValue({count: 0})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.rolledBack).toBe(true)
+  expect(mock.db.participant.update).not.toHaveBeenCalled()
+})
+it("verweigert den Beitritt mit dem falschen angemeldeten Konto", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "someone-else", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  expect(await joinWintercup(input)).toMatchObject({success: false, error: expect.stringContaining("anderen Konto")})
+  expect(mock.db.user.update).not.toHaveBeenCalled()
+})
+it("erlaubt über einen ungebundenen Link keine Übernahme eines Kontos ohne Passwort", async () => {
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "USER", password: null})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.db.user.updateMany).not.toHaveBeenCalled()
+})
+it("initialisiert keine privilegierten Konten über eine Spieler-Einladung", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "ADMIN", password: null})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.db.user.updateMany).not.toHaveBeenCalled()
+})
+it("verweigert eine fremde bereits vergebene E-Mail beim ersten Passwortsetzen", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "USER", password: null})
+  mock.db.user.findFirst.mockResolvedValue({id: "another-user"})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.db.user.updateMany).not.toHaveBeenCalled()
+})
+it("verbraucht für bereits beigetretene Konten ohne Passwort keinen zweiten Platz", async () => {
+  mock.db.competitionAdmission.findUnique.mockResolvedValue({competitionId: "wintercup", participantId: "dummy-slot", claimUserId: "existing-user", usedAt: null, expiresAt: new Date("2027-01-08"), competition: {uniqueSlug: "wintercup-26-27"}, participant: {dummyName: "Player 2"}})
+  mock.db.user.findUniqueOrThrow.mockResolvedValue({id: "existing-user", role: "USER", password: null})
+  mock.db.participant.findFirst.mockResolvedValue({id: "joined"})
+  expect(await joinWintercup({...input, createAccount: true, password: "new-password-123"})).toMatchObject({success: false})
+  expect(mock.db.user.updateMany).not.toHaveBeenCalled()
   expect(mock.db.competitionAdmission.updateMany).not.toHaveBeenCalled()
 })
 it("erlaubt eine E-Mail-Änderung nur mit aktuellem Passwort", async () => {

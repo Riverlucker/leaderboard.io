@@ -36,10 +36,22 @@ export async function joinWintercup(input: JoinInput) {
       const duplicate = await db.user.findFirst({where: {email: {equals: email, mode: "insensitive"}}, select: {id: true}})
       let userId: string
       if (input.createAccount) {
-        if (duplicate) throw new Error("Es gibt bereits ein Konto mit dieser E-Mail-Adresse. Bitte den Login verwenden.")
-        userId = (await db.user.create({data: {name, email, password, image, handicap: input.handicap}})).id
+        if (invitation.claimUserId) {
+          const target = await db.user.findUniqueOrThrow({where: {id: invitation.claimUserId}})
+          if (target.password || target.role !== "USER") throw new Error("Für dieses Konto bitte mit dem bestehenden Passwort einloggen. Bei vergessenem Passwort Christoph kontaktieren.")
+          if (duplicate && duplicate.id !== target.id) throw new Error("Diese E-Mail-Adresse ist bereits vergeben.")
+          if (await db.participant.findFirst({where: {competitionId: invitation.competitionId, userId: target.id}})) throw new Error("Du bist bereits im Wintercup angemeldet. Dieser Link bleibt unbenutzt.")
+          const initialized = await db.user.updateMany({where: {id: target.id, role: "USER", OR: [{password: null}, {password: ""}]}, data: {name, email, password, image, handicap: input.handicap, sessionVersion: {increment: 1}}})
+          if (initialized.count !== 1) throw new Error("Inzwischen wurde bereits ein Passwort gesetzt. Bitte einloggen.")
+          userId = target.id
+          await db.profileInvitation.updateMany({where: {userId, usedAt: null}, data: {usedAt: now}})
+        } else {
+          if (duplicate) throw new Error("Für dein bestehendes Konto bitte einloggen oder Christoph um einen persönlichen Link zum Passwortsetzen bitten.")
+          userId = (await db.user.create({data: {name, email, password, image, handicap: input.handicap}})).id
+        }
       } else {
         const user = await db.user.findUniqueOrThrow({where: {id: session!.user.id}})
+        if (invitation.claimUserId && invitation.claimUserId !== user.id) throw new Error("Diese Einladung gehört zu einem anderen Konto. Bitte das Konto wechseln.")
         if (duplicate && duplicate.id !== user.id) throw new Error("Diese E-Mail-Adresse ist bereits vergeben.")
         if (email !== user.email && (!user.password || !await bcrypt.compare(input.currentPassword || "", user.password))) throw new Error("Für eine andere E-Mail-Adresse bitte das aktuelle Passwort bestätigen.")
         userId = user.id

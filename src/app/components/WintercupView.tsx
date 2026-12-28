@@ -965,7 +965,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                       }`}
                                       title={!isAnonymized ? `Profil von ${pName} anzeigen` : undefined}
                                     >
-                                      <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} />}</div>
+                                      <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} showSimulator={isWintercup27} />}</div>
                                       
                                       {isAnonymized ? (
                                         <span className="text-xs text-slate-400 font-mono">—</span>
@@ -1109,14 +1109,14 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                   <span className="text-[10px] uppercase font-bold text-slate-500 block">
                                     {match.matchKind === "ZWISCHENRUNDE" ? `Rang ${(seed as any).p1Rank}` : "Partei 1"}
                                   </span>
-                                  <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} /> : p1Name}</span>
+                                  <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} showSimulator={isWintercup27} /> : p1Name}</span>
                                 </div>
 
                                 <div className={`p-3 rounded-xl border ${winnerId === p2Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                   <span className="text-[10px] uppercase font-bold text-slate-500 block">
                                     {match.matchKind === "ZWISCHENRUNDE" ? `Rang ${(seed as any).p2Rank}` : "Partei 2"}
                                   </span>
-                                  <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} /> : p2Name}</span>
+                                  <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} showSimulator={isWintercup27} /> : p2Name}</span>
                                 </div>
                               </div>
 
@@ -1293,7 +1293,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                     }`}
                                     title={!isAnonymized ? `Profil von ${pName} anzeigen` : undefined}
                                   >
-                                    <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} />}</div>
+                                    <div className="min-w-0">{isAnonymized ? <span className="font-bold">{pName}</span> : <WintercupPlayerIdentity participant={p} honors={isWintercup27} showSimulator={isWintercup27} />}</div>
                                     
                                     {isAnonymized ? (
                                       <span className="text-xs text-slate-400 font-mono">—</span>
@@ -1457,12 +1457,12 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                             <div className="grid grid-cols-2 gap-3 items-center text-center">
                               <div className={`p-3 rounded-xl border ${winnerId === p1Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                 <span className="text-[10px] uppercase font-bold text-slate-500 block">Rang {seed.p1Rank}</span>
-                                <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} /> : p1Name}</span>
+                                <span className="font-extrabold text-sm">{p1Obj ? <WintercupPlayerIdentity participant={p1Obj} honors={isWintercup27} showSimulator={isWintercup27} /> : p1Name}</span>
                               </div>
 
                               <div className={`p-3 rounded-xl border ${winnerId === p2Obj?.id ? "bg-emerald-100 border-emerald-400 font-black text-emerald-900" : "bg-white border-slate-200 text-slate-800"}`}>
                                 <span className="text-[10px] uppercase font-bold text-slate-500 block">Rang {seed.p2Rank}</span>
-                                <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} /> : p2Name}</span>
+                                <span className="font-extrabold text-sm">{p2Obj ? <WintercupPlayerIdentity participant={p2Obj} honors={isWintercup27} showSimulator={isWintercup27} /> : p2Name}</span>
                               </div>
                             </div>
 
@@ -1900,7 +1900,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
                                 className="py-3.5 px-4 font-extrabold text-slate-900 hover:text-emerald-700 cursor-pointer transition-colors"
                                 title="Show player profile"
                               >
-                                <WintercupPlayerIdentity participant={row.participant} honors={isWintercup27} compact />
+                                <WintercupPlayerIdentity participant={row.participant} honors={isWintercup27} showSimulator={isWintercup27} compact />
                               </td>
 
                               <td className="py-3.5 px-4 text-center font-mono text-slate-600">

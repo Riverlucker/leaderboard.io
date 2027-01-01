@@ -56,8 +56,8 @@ export function wintercupHonor(userId?: string | null) {
   const awards: Record<string, {color: string; label: string}> = {
     cmqzkhv39001gazs4ayurlxum: {color: "#d79b00", label: "Sieger Wintercup 25/26"},
     cmth12k1s0002az2sfe9o12op: {color: "#8492a6", label: "Finalist Wintercup 25/26"},
-    cmux1klug000oazz06qxszjgc: {color: "#b87333", label: "Halbfinalist Wintercup 25/26"},
-    cmux1km7f000razz0u57vfnzm: {color: "#b87333", label: "Halbfinalist Wintercup 25/26"},
+    cmux1klug000oazz06qxszjgc: {color: "#7c3f1d", label: "Halbfinalist Wintercup 25/26"},
+    cmux1km7f000razz0u57vfnzm: {color: "#7c3f1d", label: "Halbfinalist Wintercup 25/26"},
   }
   return userId ? awards[userId] : undefined
 }

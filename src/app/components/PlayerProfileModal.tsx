@@ -14,6 +14,7 @@ import {
   reviewHandicapRequest,
   UserProfileData 
 } from "@/app/actions/playerProfile"
+import { WINTERCUP_SLUG, wintercupHonor } from "@/lib/wintercup-planning"
 
 interface PlayerProfileModalProps {
   player: {
@@ -22,6 +23,7 @@ interface PlayerProfileModalProps {
     name: string
     stars?: number | null
     competitionId?: string | null
+    competitionSlug?: string | null
   }
   onClose: () => void
   onOpenScorecard?: (round: any, participant: any, competition: any) => void
@@ -319,6 +321,8 @@ export function PlayerProfileModal({ player, onClose, onOpenScorecard }: PlayerP
 
   // Stars badge: ONLY shown when viewing in a competition where badges/stars are enabled (e.g. TRRC)
   const currentComp = profileData?.activeCompetitions?.find(c => String(c.id) === String(player.competitionId))
+  const isWintercupProfile = (player.competitionSlug || currentComp?.uniqueSlug) === WINTERCUP_SLUG
+  const profileHonor = isWintercupProfile ? wintercupHonor(player.userId) : undefined
   const isBadgeCompetition = player.stars !== undefined && player.stars !== null 
     ? true 
     : Boolean(currentComp?.hasBadges)
@@ -377,7 +381,12 @@ export function PlayerProfileModal({ player, onClose, onOpenScorecard }: PlayerP
               {/* Portrait with stars straddling the upper photo edge */}
               <div className="relative group shrink-0">
                 
-                {showStars && (
+                {profileHonor && (
+                  <div data-wintercup-profile-star title={profileHonor.label} aria-label={profileHonor.label} tabIndex={0} style={{color: profileHonor.color}} className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 inline-flex cursor-help drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]">
+                    <Star size={26} strokeWidth={1.5} className="shrink-0 fill-current" />
+                  </div>
+                )}
+                {!isWintercupProfile && showStars && (
                   <div aria-label={`${starsCount} Sterne`} className="pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-20 flex items-center justify-center gap-0.5 text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
                     {Array.from({ length: starsCount }).map((_, i) => (
                       <Star key={i} size={24} className="shrink-0 fill-amber-300/90 stroke-amber-100/90" />
@@ -456,6 +465,7 @@ export function PlayerProfileModal({ player, onClose, onOpenScorecard }: PlayerP
                   <p className="text-xs text-slate-500 font-medium">
                     {canEdit ? "Dein Spielerprofil" : "Öffentliches Spielerprofil"}
                   </p>
+                  {profileHonor && <p data-wintercup-profile-honor className="mt-1 text-xs font-semibold text-slate-600">{profileHonor.label}</p>}
                 </div>
 
                 {/* Email (Editable for CanEdit) */}

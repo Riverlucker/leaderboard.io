@@ -2014,7 +2014,7 @@ export function WintercupView({ competition, session }: WintercupViewProps) {
       {/* PLAYER PROFILE MODAL */}
       {profileModalPlayer && (
         <PlayerProfileModal
-          player={profileModalPlayer}
+          player={{...profileModalPlayer, competitionSlug: competition.uniqueSlug}}
           onClose={() => setProfileModalPlayer(null)}
         />
       )}
